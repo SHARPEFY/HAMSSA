@@ -143,14 +143,23 @@ export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progr
 
 /** Replace this user's future, unsent jobs with the freshly planned set (idempotent, no duplicates). */
 export async function syncPushJobs(sb: SupabaseClient, store: Store, dek: CryptoKey, plan: PlannedPush[]) {
-  const { data: existing, error } = await sb.from('push_jobs').select('id').is('sent_at', null)
+  const { data: existing, error } = await sb.from('push_jobs').select('id, tag').is('sent_at', null)
   if (error) throw error
   const keep = new Set(plan.map(p => p.id))
-  const stale = (existing || []).map((r: any) => r.id).filter((id: string) => !keep.has(id))
+  const stale = (existing || []).filter((r: any) => r.tag !== 'test').map((r: any) => r.id).filter((id: string) => !keep.has(id))
   if (stale.length) await sb.from('push_jobs').delete().in('id', stale)
   if (!plan.length) return
   const rows = await Promise.all(plan.map(async p => ({ id: p.id, fire_at: p.fire_at, tag: p.tag, payload: await seal(dek, { title: p.title, body: p.body, url: p.url }, 'push:' + p.id) })))
   const { error: e2 } = await sb.from('push_jobs').upsert(rows, { onConflict: 'id' })
   if (e2) throw e2
   void store
+}
+
+/** Full-path test: a sealed job due now → the server dispatcher (every minute) → this device's service worker. */
+export async function sendTestPush(sb: SupabaseClient, vapidPublic: string, dek: CryptoKey, title: string, body: string) {
+  await enablePush(sb, vapidPublic)            // refresh this device's subscription (no prompt if already allowed)
+  const id = crypto.randomUUID()
+  const payload = await seal(dek, { title, body, url: '/#/day' }, 'push:' + id)
+  const { error } = await sb.from('push_jobs').insert({ id, fire_at: new Date(Date.now() + 5000).toISOString(), tag: 'test', payload })
+  if (error) throw error
 }

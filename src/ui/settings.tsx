@@ -10,7 +10,7 @@ import { getVaultKey } from './keyref'
 import { MfaSettings } from './security'
 import { LocationCard } from './location'
 import { supabase, getConfig } from '../lib/sb'
-import { disablePush, enablePush, isStandalone, pushSupported } from '../lib/push'
+import { disablePush, enablePush, isStandalone, pushSupported, sendTestPush } from '../lib/push'
 import { ConflictsPanel } from './views'
 
 /** ICS export (one-time file). Continuous Apple Calendar sync needs a subscribed feed URL — not implemented yet (see docs). */
@@ -179,5 +179,12 @@ export function PushToggle() {
       setBusy(false)
     }} /><b>{t('push_closed_label')}</b></label>
     <p className="muted small">{iosNeedsInstall ? t('push_ios_install') : !pushSupported() ? t('push_unsupported') : t('push_explain')}</p>
+    {profile.push_enabled === true && <Btn disabled={busy} onClick={async () => {
+      setBusy(true)
+      try { const dek = getVaultKey(); if (!dek) throw new Error('locked'); await sendTestPush(supabase()!, vapid, dek, '🕊️ ' + t('test_push_title'), t('test_push_body')); toast(t('test_push_sent')) }
+      catch (err: any) { toast(String(err?.message) === 'denied' ? t('push_denied') : t('push_failed')) }
+      setBusy(false)
+    }}>🔔 {t('test_push_btn')}</Btn>}
+    {profile.push_enabled === true && <p className="muted small">{t('test_push_hint')}</p>}
   </div>
 }

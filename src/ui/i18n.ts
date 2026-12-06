@@ -245,6 +245,7 @@ export const AR: Dict = {
   ob_where: 'أين أنتِ؟', ob_where_text: 'لحساب مواقيت الصلاة والقبلة والإفطار. يمكنك تخطّي هذه الخطوة.', ob_interests: 'ما الذي يهمّك؟', ob_interests_text: 'اختاري ما تريدين رؤيته الآن، ويمكنك تغييره متى شئتِ من الإعدادات.',
   ob_notifs: 'تذكيرات لطيفة', ob_notifs_text: 'همسة صباحية، وتذكير بمواعيدك وورد القرآن، ورسالة شكر في المساء. تصل مشفّرة حتى والتطبيق مغلق.', ob_notifs_later: 'يمكنك تفعيلها لاحقًا من الإعدادات.',
   ob_skip: 'تخطّي', ob_later: 'لاحقًا', ob_start: 'لنبدأ',
+  test_push_btn: 'إرسال إشعار تجريبي', test_push_title: 'تجربة ناجحة', test_push_body: 'الإشعارات تعمل حتى والتطبيق مغلق 🌸', test_push_sent: 'أُرسل. أغلقي التطبيق وانتظري دقيقة', test_push_hint: 'اضغطي الزر ثم أغلقي التطبيق تمامًا. يصل الإشعار خلال دقيقة تقريبًا.',
   ...wd(['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']),
 }
 
@@ -475,6 +476,7 @@ export const FR: Dict = {
   ob_where: 'Où es-tu ?', ob_where_text: 'Pour les horaires de prière, la Qibla et l’iftar. Tu peux passer cette étape.', ob_interests: 'Qu’est-ce qui t’intéresse ?', ob_interests_text: 'Choisis ce que tu veux voir maintenant ; modifiable à tout moment dans les réglages.',
   ob_notifs: 'Des rappels doux', ob_notifs_text: 'Un murmure le matin, tes rendez-vous et ton wird, un message de gratitude le soir. Chiffrés, même app fermée.', ob_notifs_later: 'Tu pourras les activer plus tard dans les réglages.',
   ob_skip: 'Passer', ob_later: 'Plus tard', ob_start: 'Commencer',
+  test_push_btn: 'Envoyer une notification test', test_push_title: 'Test réussi', test_push_body: 'Les notifications fonctionnent même app fermée 🌸', test_push_sent: 'Envoyée. Ferme l’app et attends une minute', test_push_hint: 'Appuie, puis ferme complètement l’app. La notification arrive en une minute environ.',
   ...wd(['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']),
 }
 
