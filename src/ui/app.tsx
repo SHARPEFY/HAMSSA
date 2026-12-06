@@ -7,6 +7,8 @@ import { forgetKeys } from '../lib/vault'
 import { VaultGate, rememberTypedPassword } from './vaultgate'
 import { setVaultKey, getVaultKey } from './keyref'
 import { planPushes, syncPushJobs } from '../lib/push'
+import { whisperData } from './hamasat'
+import { whisperOfDay } from '../content/library'
 import { PrivacyText } from './privacy'
 import { MfaChallenge, needsSecondFactor } from './security'
 import { Turnstile, resetTurnstile } from './turnstile'
@@ -344,7 +346,8 @@ function usePushSync(ctx: Ctx) {
       const sb = supabase(); const dek = getVaultKey()
       if (!sb || !dek || !navigator.onLine) return
       try {
-        const plan = planPushes({ items: store.all('items'), events: store.all('item_events'), plans: store.all('quran_plans'), progress: store.all('quran_progress'), profile, today, now: new Date(), idFor: keyId, t })
+        const plan = planPushes({ items: store.all('items'), events: store.all('item_events'), plans: store.all('quran_plans'), progress: store.all('quran_progress'), profile, today, now: new Date(), idFor: keyId, t,
+          wdata: whisperData(store, profile, t), lang: ctx.lang, fallback: d => whisperOfDay(d, ctx.lang).text })
         await syncPushJobs(sb, store, dek, plan)
       } catch { /* retried on next change */ }
     }, 4000)

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FEELINGS, LIBRARY_DISCLAIMER, PSY_LIBRARY, REFLECTION_QUESTIONS_AR, WHISPERS_AR, WHISPERS_FR, whisperOfDay } from '../content/library'
 import { AutoText, Btn, Card, Chips, Empty, Field, Modal, fmtDate, keyId, useApp, useRows } from './core'
+import { eveningWhisper, morningWhisper, type WhisperData } from '../lib/whispers'
 import { Attachments } from './attachments'
 
 export function MoodQuick({ date }: { date: string }) {
@@ -29,15 +30,29 @@ export function GratitudeQuick({ date }: { date: string }) {
   </Card>
 }
 
+export function whisperData(store: any, profile: any, t: (k: string) => string): WhisperData {
+  return {
+    items: store.all('items'), events: store.all('item_events'), moods: store.all('moods'),
+    gratitude: store.all('journal_entries').filter((j: any) => j.kind === 'gratitude'), notes: store.all('period_notes'),
+    progress: store.all('quran_progress'), prayers: store.all('prayer_logs'), hijriOffset: Number(profile.hijri_offset || 0),
+    fastName: (k: string) => t('fr_' + k),
+  }
+}
+
 export function WhisperCard({ date }: { date: string }) {
-  const { t, lang, store, profile, setProfile } = useApp()
-  const w = whisperOfDay(date, lang)
+  const { t, lang, store, profile, setProfile, today } = useApp()
+  useRows('moods'); useRows('item_events'); useRows('journal_entries')        // re-compose when these change
+  const fallback = whisperOfDay(date, lang).text
+  const w = morningWhisper(whisperData(store, profile, t), date, lang, fallback)
+  const evening = date === today && new Date().getHours() >= 18 ? eveningWhisper(whisperData(store, profile, t), date, lang) : null
   const favs: string[] = profile.fav_whispers || []
   const fav = favs.includes(w.text)
   const id = keyId('whisper', date)
   const mine = useRows('journal_entries', r => r.id === id)[0]
   return <Card title={t('whisper_today')} icon="🕊️" className="whisper">
     <p className="whisper-text">«{w.text}»</p>
+    {w.reason !== 'r_default' && <p className="muted small center">💡 {t(w.reason.split(':')[0])}</p>}
+    {evening && <p className="evening-whisper">🤍 {evening.text}</p>}
     <div className="row"><Btn kind="ghost" onClick={() => setProfile({ fav_whispers: fav ? favs.filter(x => x !== w.text) : [...favs, w.text] })}>{fav ? '💜' : '🤍'} {t('favorite')}</Btn></div>
     <AutoText rows={2} value={mine?.body || ''} placeholder={t('my_whisper_placeholder')} onSave={v => store.save('journal_entries', { id, kind: 'whisper', body: v, entry_at: date + 'T12:00:00Z', day: date })} />
   </Card>

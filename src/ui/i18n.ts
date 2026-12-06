@@ -187,6 +187,10 @@ export const AR: Dict = {
   continue_google: 'المتابعة بحساب Google', continue_apple: 'المتابعة بحساب Apple', vault_create_title: 'أنشئي كلمة سر الخزنة', vault_create_text: 'دخلتِ بحساب Google أو Apple. لتبقى يومياتك وصورك مشفّرة لا يقرؤها أحد غيرك، اختاري كلمة سر خاصة بالخزنة. ستُطلب منك فقط عند فتح التطبيق على جهاز جديد.',
   vault_secret_new: 'كلمة سر الخزنة', vault_secret_confirm: 'أعيدي كتابتها', vault_mismatch: 'الكلمتان غير متطابقتين', vault_secret: 'كلمة مرور الحساب أو كلمة سر الخزنة', vault_unlock_text_any: 'بياناتك مشفّرة. أدخلي كلمة مرور حسابك (إن سجّلتِ بالبريد) أو كلمة سر الخزنة (إن دخلتِ بـ Google/Apple).',
   vault_wrong_secret: 'غير صحيحة.', use_recovery_key: 'استخدام مفتاح الاسترداد',
+  evening_title: 'ختام يومك', notify_whispers: 'همسة الصباح الذكية', whisper_time: 'وقت همسة الصباح', notify_evening: 'رسالة المساء (شكر وامتنان)', evening_time: 'وقت رسالة المساء',
+  smart_whisper_explain: 'تُختار الهمسة على جهازك من مشاعرك وطاقتك ومواعيدك وأولوياتك وعاداتك وامتنانك، ثم تُشفَّر قبل إرسالها. لا يقرأ بياناتك أي ذكاء اصطناعي ولا خادم.',
+  r_heavy_week: 'لأن الأيام الأخيرة بدت ثقيلة', r_recent_feeling: 'لأنك سجّلتِ شعورًا ثقيلًا مؤخرًا', r_low_energy: 'لأن طاقتك كانت منخفضة', r_return: 'لأنك عدتِ بعد انقطاع', r_priority: 'من أولوياتك لهذا اليوم',
+  r_fasting: 'لأنه يوم صيام مسنون', r_yesterday: 'لما أنجزتِه أمس', r_busy: 'لأن يومك مزدحم', r_gratitude: 'من امتنانك السابق', r_light: 'لأن يومك هادئ',
   ...wd(['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']),
 }
 
@@ -359,6 +363,10 @@ export const FR: Dict = {
   continue_google: 'Continuer avec Google', continue_apple: 'Continuer avec Apple', vault_create_title: 'Crée ton mot de passe de coffre', vault_create_text: 'Tu t’es connectée avec Google ou Apple. Pour que ton journal et tes photos restent chiffrés et lisibles par toi seule, choisis un mot de passe de coffre. Il ne sera demandé que sur un nouvel appareil.',
   vault_secret_new: 'Mot de passe du coffre', vault_secret_confirm: 'Confirme-le', vault_mismatch: 'Les deux ne correspondent pas', vault_secret: 'Mot de passe du compte ou du coffre', vault_unlock_text_any: 'Tes données sont chiffrées. Saisis le mot de passe de ton compte (inscription par e-mail) ou celui du coffre (Google/Apple).',
   vault_wrong_secret: 'Incorrect.', use_recovery_key: 'Utiliser la clé de récupération',
+  evening_title: 'Fin de journée', notify_whispers: 'Murmure intelligent du matin', whisper_time: 'Heure du murmure du matin', notify_evening: 'Message du soir (merci et gratitude)', evening_time: 'Heure du message du soir',
+  smart_whisper_explain: 'Le murmure est choisi sur ton appareil selon ton humeur, ton énergie, ton agenda, tes priorités, tes habitudes et ta gratitude, puis chiffré avant l’envoi. Aucune IA ni aucun serveur ne lit tes données.',
+  r_heavy_week: 'parce que les derniers jours semblaient lourds', r_recent_feeling: 'parce que tu as noté une émotion lourde récemment', r_low_energy: 'parce que ton énergie était basse', r_return: 'parce que tu reviens après une pause', r_priority: 'tiré de ta priorité du jour',
+  r_fasting: 'parce que c’est un jour de jeûne recommandé', r_yesterday: 'pour ce que tu as accompli hier', r_busy: 'parce que ta journée est chargée', r_gratitude: 'tiré de ta gratitude passée', r_light: 'parce que ta journée est calme',
   ...wd(['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']),
 }
 

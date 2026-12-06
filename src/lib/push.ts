@@ -8,6 +8,7 @@ import { tzOffset } from './prayer'
 import { seal } from './vault'
 import type { Store } from './store'
 import type { Row } from './tables'
+import { eveningWhisper, morningWhisper, type WhisperData } from './whispers'
 
 export const pushSupported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true
@@ -43,7 +44,7 @@ export function toInstant(date: string, time: string, tz: string) {
 export interface PlannedPush { id: string; fire_at: string; tag: string; title: string; body: string }
 
 /** Pure: which reminders should exist for the next `days` days. */
-export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string }): PlannedPush[] {
+export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string }): PlannedPush[] {
   const { items, events, plans, progress, profile, today, now, t } = o
   const tz = profile.timezone || 'Africa/Algiers'
   const out: PlannedPush[] = []
@@ -68,6 +69,19 @@ export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progr
       const done = progress.some(p => !p.deleted_at && p.log_date === d)
       const fire = toInstant(d, time, tz)
       if (!done && !quiet(toMin(time)!) && new Date(fire) > now) out.push({ id: o.idFor('push-wird', d), fire_at: fire, tag: 'wird-' + d, title: '📗 ' + t('wird_reminder_title'), body: t('wird_reminder_body') })
+    }
+    if (o.wdata && profile.notify_whispers !== false) {
+      const lang = o.lang || 'ar'
+      const mt = profile.whisper_time || '08:30', et = profile.evening_time || '21:00'
+      const mFire = toInstant(d, mt, tz), eFire = toInstant(d, et, tz)
+      if (!quiet(toMin(mt)!) && new Date(mFire) > now) {
+        const w = morningWhisper(o.wdata, d, lang, o.fallback ? o.fallback(d) : '')
+        if (w.text) out.push({ id: o.idFor('push-whisper', d), fire_at: mFire, tag: 'whisper-' + d, title: '🕊️ ' + t('whisper_today'), body: w.text })
+      }
+      if (profile.notify_evening !== false && !quiet(toMin(et)!) && new Date(eFire) > now) {
+        const w = eveningWhisper(o.wdata, d, lang)
+        out.push({ id: o.idFor('push-evening', d), fire_at: eFire, tag: 'evening-' + d, title: '🤍 ' + t('evening_title'), body: w.text })
+      }
     }
   }
   return out

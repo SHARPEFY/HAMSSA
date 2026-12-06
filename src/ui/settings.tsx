@@ -66,6 +66,11 @@ export function Settings() {
       <Field label={t('quiet_hours')}><div className="row"><input type="time" value={profile.quiet_from || '22:00'} onChange={e => setProfile({ quiet_from: e.target.value })} /><input type="time" value={profile.quiet_to || '07:00'} onChange={e => setProfile({ quiet_to: e.target.value })} /></div></Field>
       <label className="check"><input type="checkbox" checked={profile.notify_wird !== false} onChange={e => setProfile({ notify_wird: e.target.checked })} />{t('notify_wird')}</label>
       <label className="check"><input type="checkbox" checked={profile.notify_items !== false} onChange={e => setProfile({ notify_items: e.target.checked })} />{t('notify_items')}</label>
+      <label className="check"><input type="checkbox" checked={profile.notify_whispers !== false} onChange={e => setProfile({ notify_whispers: e.target.checked })} />🕊️ {t('notify_whispers')}</label>
+      {profile.notify_whispers !== false && <Field label={t('whisper_time')}><input type="time" value={profile.whisper_time || '08:30'} onChange={e => setProfile({ whisper_time: e.target.value })} /></Field>}
+      <label className="check"><input type="checkbox" checked={profile.notify_evening !== false} onChange={e => setProfile({ notify_evening: e.target.checked })} />🤍 {t('notify_evening')}</label>
+      {profile.notify_evening !== false && <Field label={t('evening_time')}><input type="time" value={profile.evening_time || '21:00'} onChange={e => setProfile({ evening_time: e.target.value })} /></Field>}
+      <p className="muted small">{t('smart_whisper_explain')}</p>
       <Field label={t('wird_reminder_time')}><input type="time" value={profile.wird_reminder_time || '20:00'} onChange={e => setProfile({ wird_reminder_time: e.target.value })} /></Field>
     </Card>
     <Card title={t('calendar_integration')} icon="📆">

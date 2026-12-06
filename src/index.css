@@ -266,3 +266,4 @@ body { overflow-x: hidden; } .period-nav h2 { min-width: 0; } .hijri { white-spa
 .oauth-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-weight: 500; cursor: pointer; }
 .oauth-btn.apple { background: #000; color: #fff; border-color: #000; }
 .or { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; } .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.evening-whisper { background: var(--rose-soft); border-radius: 12px; padding: 8px 12px; text-align: center; }
