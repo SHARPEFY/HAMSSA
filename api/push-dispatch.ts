@@ -1,6 +1,7 @@
 // Web Push dispatcher. Woken every minute by Supabase pg_cron (with a shared secret).
 // It never sees notification text: payloads were sealed on the user's device and are opened by the service worker.
-import webpush from 'web-push'
+import * as webpushNs from 'web-push'
+const webpush: any = (webpushNs as any).default ?? webpushNs
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL!
 const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY!
