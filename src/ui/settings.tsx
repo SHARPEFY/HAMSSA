@@ -6,6 +6,9 @@ import { open, rotateRecoveryKey, seal } from '../lib/vault'
 import { PrivacyText } from './privacy'
 import { ShowRecovery } from './vaultgate'
 import { getVaultKey } from './keyref'
+import { MfaSettings } from './security'
+import { supabase, getConfig } from '../lib/sb'
+import { disablePush, enablePush, isStandalone, pushSupported } from '../lib/push'
 import { ConflictsPanel } from './views'
 
 /** ICS export (one-time file). Continuous Apple Calendar sync needs a subscribed feed URL — not implemented yet (see docs). */
@@ -55,12 +58,13 @@ export function Settings() {
     </Card>
     <Card title={t('notifications')} icon="🔔">
       <p className="small">{t('notif_in_app_explain')}</p>
-      <p className="small warn-box">{t('notif_closed_explain')}</p>
+      <PushToggle />
       <p className="small">{t('permission')}: <b>{perm}</b></p>
       {perm === 'default' && <Btn onClick={async () => setPerm(await Notification.requestPermission())}>{t('allow_notifications')}</Btn>}
       <Field label={t('quiet_hours')}><div className="row"><input type="time" value={profile.quiet_from || '22:00'} onChange={e => setProfile({ quiet_from: e.target.value })} /><input type="time" value={profile.quiet_to || '07:00'} onChange={e => setProfile({ quiet_to: e.target.value })} /></div></Field>
       <label className="check"><input type="checkbox" checked={profile.notify_wird !== false} onChange={e => setProfile({ notify_wird: e.target.checked })} />{t('notify_wird')}</label>
       <label className="check"><input type="checkbox" checked={profile.notify_items !== false} onChange={e => setProfile({ notify_items: e.target.checked })} />{t('notify_items')}</label>
+      <Field label={t('wird_reminder_time')}><input type="time" value={profile.wird_reminder_time || '20:00'} onChange={e => setProfile({ wird_reminder_time: e.target.value })} /></Field>
     </Card>
     <Card title={t('calendar_integration')} icon="📆">
       <p className="small">{t('ics_explain')}</p>
@@ -86,6 +90,7 @@ export function Settings() {
       </div>
       <p className="muted small">{t('import_safe')}</p>
     </Card>
+    <MfaSettings />
     <Card title={t('privacy')} icon="🔒">
       <p className="small">✅ {t('e2ee_active')}</p>
       <div className="row wrap">
@@ -139,4 +144,23 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
         }}>{busy ? '…' : t('delete_account_final')}</Btn></div>
     </div>
   </Modal>
+}
+
+function PushToggle() {
+  const { t, profile, setProfile, store, toast } = useApp()
+  const [busy, setBusy] = useState(false)
+  const vapid = getConfig().vapid
+  if (store.backend.kind !== 'supabase' || !vapid) return <p className="small warn-box">{t('notif_closed_explain')}</p>
+  const iosNeedsInstall = /iPhone|iPad|iPod/.test(navigator.userAgent) && !isStandalone()
+  return <div className="push-box">
+    <label className="check"><input type="checkbox" disabled={busy || iosNeedsInstall || !pushSupported()} checked={profile.push_enabled === true} onChange={async e => {
+      setBusy(true)
+      try {
+        if (e.target.checked) { await enablePush(supabase()!, vapid); setProfile({ push_enabled: true }); toast(t('push_on')) }
+        else { await disablePush(supabase()!); setProfile({ push_enabled: false }) }
+      } catch (err: any) { toast(String(err?.message) === 'denied' ? t('push_denied') : t('push_failed')) }
+      setBusy(false)
+    }} /><b>{t('push_closed_label')}</b></label>
+    <p className="muted small">{iosNeedsInstall ? t('push_ios_install') : !pushSupported() ? t('push_unsupported') : t('push_explain')}</p>
+  </div>
 }

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { LocalTestBackend, SupabaseBackend } from '../lib/backend'
 import { Store } from '../lib/store'
 import { TABLE_NAMES } from '../lib/tables'
 import { isEncryptedTable } from '../lib/codec'
 import { forgetKeys } from '../lib/vault'
 import { VaultGate, rememberTypedPassword } from './vaultgate'
-import { setVaultKey } from './keyref'
+import { setVaultKey, getVaultKey } from './keyref'
+import { planPushes, syncPushJobs } from '../lib/push'
 import { PrivacyText } from './privacy'
+import { MfaChallenge, needsSecondFactor } from './security'
+import { Turnstile, resetTurnstile } from './turnstile'
 import { occurrencesOn } from '../lib/agenda'
 import { nowTimeIn, toMin, todayIn } from '../lib/dates'
 import { DOMAINS } from '../content/library'
@@ -24,18 +26,7 @@ import { GenericDomain, PathsScreen } from './paths'
 import { AgendaAll, CaptureButton, Inbox, Tracker, Trash } from './views'
 import { Settings } from './settings'
 
-// ───────────── config ─────────────
-function getConfig() {
-  const env = (import.meta as any).env || {}
-  const url = env.VITE_SUPABASE_URL || localStorage.getItem('sb_url') || ''
-  const key = env.VITE_SUPABASE_ANON_KEY || localStorage.getItem('sb_key') || ''
-  return { url, key, fromEnv: !!env.VITE_SUPABASE_URL }
-}
-let sbClient: SupabaseClient | null = null
-function supabase() {
-  const c = getConfig(); if (!c.url || !c.key) return null
-  return (sbClient ??= createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true } }))
-}
+import { getConfig, supabase } from '../lib/sb'
 
 // ───────────── routing (hash) ─────────────
 function parseHash(today: string): Nav {
@@ -62,7 +53,12 @@ export function App() {
   const [session, setSession] = useState<{ uid: string; email?: string } | null | undefined>(undefined)
   const [testMode, setTestMode] = useState(() => localStorage.getItem('test_mode') === '1')
   const [recovering, setRecovering] = useState(false)
+  const [mfa, setMfa] = useState<'checking' | 'need' | 'ok'>('checking')
   const t = makeT(lang0)
+  useEffect(() => {
+    if (!session || testMode) { setMfa('ok'); return }
+    setMfa('checking'); needsSecondFactor().then(n => setMfa(n ? 'need' : 'ok')).catch(() => setMfa('ok'))
+  }, [session?.uid, testMode])
 
   useEffect(() => {
     if (testMode) { setSession({ uid: 'local-test-user' }); return }
@@ -84,6 +80,8 @@ export function App() {
   if (session === undefined) return <Splash />
   if (!session) return <AuthScreen t={t} lang={lang0} onTest={() => { localStorage.setItem('test_mode', '1'); setTestMode(true) }} />
   if (recovering) return <NewPasswordScreen t={t} onDone={() => setRecovering(false)} />
+  if (mfa === 'checking') return <Splash />
+  if (mfa === 'need') return <MfaChallenge t={t} onDone={() => setMfa('ok')} onSignOut={() => signOut(null)} />
   return <Authed key={session.uid} uid={session.uid} testMode={testMode} lang={lang0} signOut={signOut} />
 }
 
@@ -152,14 +150,16 @@ function AuthScreen({ t, lang, onTest }: { t: (k: string, v?: any) => string; la
   const [url, setUrl] = useState(cfg.url); const [key, setKey] = useState(cfg.key)
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr' }, [lang])
   const sb = supabase()
+  const [token, setToken] = useState('')
+  const captcha = () => (cfg.turnstile ? { captchaToken: token } : {})
   const submit = async () => {
     if (!sb) return
     setBusy(true); setMsg('')
     try {
-      if (mode === 'in') { rememberTypedPassword(pw); const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) { rememberTypedPassword(null); throw error } }
-      else if (mode === 'up') { if (pw.length < 8) throw new Error(t('password_rules')); rememberTypedPassword(pw); const { error, data } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin } }); if (error) throw error; if (!data.session) { rememberTypedPassword(null); setMsg(t('check_email_confirm')) } }
-      else { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin }); if (error) throw error; setMsg(t('reset_sent')) }
-    } catch (e: any) { setMsg(e.message || String(e)) } finally { setBusy(false) }
+      if (mode === 'in') { rememberTypedPassword(pw); const { error } = await sb.auth.signInWithPassword({ email, password: pw, options: captcha() }); if (error) { rememberTypedPassword(null); throw error } }
+      else if (mode === 'up') { if (pw.length < 8) throw new Error(t('password_rules')); rememberTypedPassword(pw); const { error, data } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin, ...captcha() } }); if (error) throw error; if (!data.session) { rememberTypedPassword(null); setMsg(t('check_email_confirm')) } }
+      else { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin, ...captcha() }); if (error) throw error; setMsg(t('reset_sent')) }
+    } catch (e: any) { setMsg(e.message || String(e)) } finally { setBusy(false); setToken(''); resetTurnstile() }
   }
   return <div className="auth">
     <div className="auth-card">
@@ -170,7 +170,8 @@ function AuthScreen({ t, lang, onTest }: { t: (k: string, v?: any) => string; la
       {sb ? <div className="form">
         <Field label={t('email')}><input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></Field>
         {mode !== 'reset' && <Field label={t('password')}><input type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={pw} onChange={e => setPw(e.target.value)} /></Field>}
-        <Btn kind="primary" disabled={busy} onClick={submit}>{t(mode === 'in' ? 'sign_in' : mode === 'up' ? 'sign_up' : 'send_reset')}</Btn>
+        {cfg.turnstile && <Turnstile siteKey={cfg.turnstile} lang={lang} onToken={setToken} />}
+        <Btn kind="primary" disabled={busy || (!!cfg.turnstile && !token)} onClick={submit}>{t(mode === 'in' ? 'sign_in' : mode === 'up' ? 'sign_up' : 'send_reset')}</Btn>
         {msg && <p className="info-box">{msg}</p>}
         <div className="row between small">
           <button className="link" onClick={() => setMode(mode === 'up' ? 'in' : 'up')}>{t(mode === 'up' ? 'have_account' : 'create_account')}</button>
@@ -236,6 +237,7 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
     signOut, toast: m => { setToastMsg(m); setTimeout(() => setToastMsg(null), 2600) },
   }
   useReminders(ctx)
+  usePushSync(ctx)
 
   const domainTitle = nav.domain ? t('d_' + nav.domain) : null
   return <AppCtx.Provider value={ctx}>
@@ -303,6 +305,7 @@ function useReminders(ctx: Ctx) {
   useEffect(() => {
     const tick = () => {
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+      if (profile.push_enabled === true) return            // server push already covers it → no duplicates
       const now = nowTimeIn(tz); const nm = toMin(now)!
       const qf = toMin(profile.quiet_from || '22:00')!, qt = toMin(profile.quiet_to || '07:00')!
       const quiet = qf > qt ? (nm >= qf || nm < qt) : (nm >= qf && nm < qt)
@@ -328,4 +331,22 @@ function useReminders(ctx: Ctx) {
     }
     tick(); const i = setInterval(tick, 60000); return () => clearInterval(i)
   }, [store, profile, today, tz])
+}
+
+/** Keep the encrypted reminder queue on the server in step with the agenda (debounced, idempotent). */
+function usePushSync(ctx: Ctx) {
+  const { store, profile, today, t } = ctx
+  const v = store.version
+  useEffect(() => {
+    if (profile.push_enabled !== true || store.backend.kind !== 'supabase') return
+    const h = setTimeout(async () => {
+      const sb = supabase(); const dek = getVaultKey()
+      if (!sb || !dek || !navigator.onLine) return
+      try {
+        const plan = planPushes({ items: store.all('items'), events: store.all('item_events'), plans: store.all('quran_plans'), progress: store.all('quran_progress'), profile, today, now: new Date(), idFor: keyId, t })
+        await syncPushJobs(sb, store, dek, plan)
+      } catch { /* retried on next change */ }
+    }, 4000)
+    return () => clearTimeout(h)
+  }, [v, profile.push_enabled, today])
 }
