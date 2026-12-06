@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+const FamilyScreen = lazy(() => import('./family').then(m => ({ default: m.FamilyScreen })))
+const PathsScreen = lazy(() => import('./paths').then(m => ({ default: m.PathsScreen })))
+const GenericDomain = lazy(() => import('./paths').then(m => ({ default: m.GenericDomain })))
+const Settings = lazy(() => import('./settings').then(m => ({ default: m.Settings })))
 import { LocalTestBackend, SupabaseBackend } from '../lib/backend'
 import { Store } from '../lib/store'
 import { TABLE_NAMES } from '../lib/tables'
@@ -7,6 +11,7 @@ import { forgetKeys } from '../lib/vault'
 import { VaultGate, rememberTypedPassword } from './vaultgate'
 import { setVaultKey, getVaultKey } from './keyref'
 import { timesForProfile } from '../lib/prayer'
+import { needsOnboarding, Onboarding } from './onboarding'
 import { planPushes, syncPushJobs } from '../lib/push'
 import { whisperData } from './hamasat'
 import { whisperOfDay } from '../content/library'
@@ -23,11 +28,8 @@ import { WorshipScreen } from './worship'
 import { HamasatScreen } from './hamasat'
 import { HealthScreen } from './health'
 import { HomeScreen } from './home'
-import { FamilyScreen } from './family'
 import { BudgetScreen } from './budget'
-import { GenericDomain, PathsScreen } from './paths'
 import { AgendaAll, CaptureButton, Inbox, Tracker, Trash } from './views'
-import { Settings } from './settings'
 
 import { getConfig, supabase } from '../lib/sb'
 
@@ -242,6 +244,10 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
   }
   useReminders(ctx)
   usePushSync(ctx)
+  const [obClosed, setObClosed] = useState(false)
+  const showOnboarding = !obClosed && needsOnboarding(profile, store)
+  // existing accounts (data already there) never see the welcome
+  useEffect(() => { if (!profile.onboarded && store.state !== 'idle' && !needsOnboarding(profile, store) && store.get('profiles', profileId)) store.save('profiles', { ...profile, onboarded: true }) }, [store.state, v])
 
   const domainTitle = nav.domain ? t('d_' + nav.domain) : null
   return <AppCtx.Provider value={ctx}>
@@ -264,13 +270,13 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
       </header>
       {testMode && <div className="test-banner">🧪 {t('test_mode_banner')}</div>}
       {store.conflicts.length > 0 && <div className="test-banner warn" onClick={() => go({ view: 'settings' })}>⚠️ {t('conflicts_banner', { n: store.conflicts.length })}</div>}
-      <main className="main">
-        {nav.domain ? <DomainRouter domain={nav.domain} /> :
+      <main className="main"><Suspense fallback={<p className="muted center">…</p>}>
+        {showOnboarding ? <Onboarding onDone={() => { setObClosed(true); go({ view: 'day', date: today }) }} /> : nav.domain ? <DomainRouter domain={nav.domain} /> :
           nav.view === 'month' ? <MonthView /> : nav.view === 'week' ? <WeekView /> : nav.view === 'agenda' ? <AgendaAll /> :
           nav.view === 'tracker' ? <Tracker /> : nav.view === 'inbox' ? <Inbox /> : nav.view === 'settings' ? <><Settings /><p className="center"><button className="link" onClick={() => go({ view: 'trash' })}>🗑️ {t('trash')}</button></p></> :
           nav.view === 'trash' ? <Trash /> : <DayView />}
-      </main>
-      <CaptureButton />
+      </Suspense></main>
+      {!showOnboarding && <CaptureButton />}
       <nav className="bottom">
         {(['month', 'week', 'day'] as const).map(vw => <button key={vw} className={nav.view === vw && !nav.domain ? 'on' : ''} onClick={() => go({ view: vw, date: vw === 'day' && nav.view !== 'day' ? nav.date : nav.date })}>
           <span>{vw === 'month' ? '🗓️' : vw === 'week' ? '📅' : '☀️'}</span><small>{t('nav_' + vw)}</small></button>)}

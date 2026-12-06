@@ -64,3 +64,10 @@
 - `src/lib/ramadan.ts` (dates Umm al-Qura + décalage, phases prep/ramadan/eid, nuits impaires, rythme de khatma, dessin des lunes) ; `src/ui/ramadan.tsx` (onglet Adoration → Ramadan + carte dans la vue Jour).
 - Compte à rebours iftar/suhoor en direct, « lunes du Ramadan » (une lune par jour qui s’illumine selon les actes), actes du jour liés aux vrais enregistrements (jeûne = prayer_logs/qada, Coran = quran_progress, adhkar = dhikr_counts, aumône = sadaqat), adorations des jours de dispense, khatma (pages/prière, avance/retard), dix dernières nuits, intentions, lettre à soi-même scellée jusqu’à l’Aïd, zakat al-fitr (→ budget), bilan du Ramadan à l’Aïd, aperçu avant le Ramadan.
 - Notifications : suhoor (opt-in), nuits impaires, zakat (jour 27), lettre le matin de l’Aïd.
+
+## 2026-12-06 — Rangement
+- Adoration : 5 sections (Prière / Coran / Dhikr & dua / Jeûne / Plus) au lieu de 12 onglets ; les liens existants fonctionnent toujours.
+- Accueil en 4 étapes pour un nouveau compte (langue, position, domaines, notifications) ; les comptes ayant déjà des données ne le voient jamais (`onboarded`).
+- Domaines affichés au choix (`domains_enabled`), page du jour personnalisable (cartes + ordre, `day_cards`) depuis la page du jour ou Réglages → Ce que je vois.
+- Chargement : bibliothèques en fichiers séparés (mis en cache entre deux mises à jour) + écrans rares chargés à la demande.
+- Vérifié en français et en mode sombre (contraste des lunes corrigé, libellé « Adhkar »).

@@ -47,7 +47,7 @@ export const AR: Dict = {
   // worship
   prayers: 'الصلوات', rakaat: 'ركعات', fard: 'فرض', pr_fajr: 'الفجر', pr_sunrise: 'الشروق', pr_dhuhr: 'الظهر', pr_asr: 'العصر', pr_maghrib: 'المغرب', pr_isha: 'العشاء',
   excuse_active: 'العذر مُفعّل — الصلوات لا تُحسب تقصيرًا', excuse_active_long: 'العذر مُفعّل لهذا اليوم: لا تُحسب الصلوات المعفاة تقصيرًا ولا تأجيلًا. لا يتخذ التطبيق أي قرار ديني آخر نيابة عنك.',
-  set_prayer_location: 'حدّدي موقعك أو مدينتك لعرض المواقيت', w_prayers: 'الصلاة', w_quran: 'القرآن', w_adhkar: 'الأذكار والمسبحة', w_duas: 'مذكرة الدعاء', w_sadaqat: 'الصدقات',
+  set_prayer_location: 'حدّدي موقعك أو مدينتك لعرض المواقيت', w_prayers: 'الصلاة', w_quran: 'القرآن', w_adhkar: 'الأذكار', w_duas: 'مذكرة الدعاء', w_sadaqat: 'الصدقات',
   w_lessons: 'الدروس والمعرفة', w_tajweed: 'التجويد', w_settings: 'المواقيت والعذر', ps_done: 'في وقتها', ps_late: 'متأخرة', ps_missed: 'فاتت', excused: 'معذورة',
   sunan: 'السنن والرواتب', customize_sunan: 'تخصيص السنن', sunan_note: 'الرواتب الافتراضية وفق حديث أم حبيبة رضي الله عنها (مسلم 728). خصّصيها حسب ما تتبعينه.',
   sn_sunnah_fajr: 'سنة الفجر', sn_sunnah_dhuhr_before: 'قبلية الظهر', sn_sunnah_dhuhr_after: 'بعدية الظهر', sn_sunnah_maghrib_after: 'بعدية المغرب', sn_sunnah_isha_after: 'بعدية العشاء', sn_witr: 'الوتر', sn_duha: 'الضحى',
@@ -237,6 +237,14 @@ export const AR: Dict = {
   rm_eid_title: 'عيد مبارك', rm_eid_card: 'افتحي وضع رمضان: رسالتك وحصاد شهرك ينتظرانك 💌', rm_eid_text: 'هذا حصاد شهرك، ورسالتك لنفسك أصبحت مفتوحة. ولا تنسي صيام ستٍّ من شوال.',
   rm_suhoor_title: 'وقت السحور', rm_suhoor_body: 'تسحّروا فإن في السحور بركة 🌙', rm_qadr_title: 'الليلة ليلة {n}', rm_qadr_body: 'لعلها ليلة القدر: اللهم إنك عفو تحب العفو فاعف عني',
   rm_zakat_title: 'زكاة الفطر', rm_zakat_body: 'اقترب العيد: لا تنسي إخراج زكاة الفطر قبل صلاة العيد', rm_letter_push_title: 'رسالة من نفسك تنتظرك', rm_letter_push_body: 'عيد مبارك! افتحي رسالتك التي كتبتِها في رمضان',
+  wg_pray: 'الصلاة', wg_quran: 'القرآن', wg_dhikr: 'الذكر والدعاء', wg_fast: 'الصيام', wg_more: 'المزيد',
+  day_layout: 'ترتيب صفحة اليوم', day_layout_hint: 'اختاري البطاقات التي تظهر في صفحة اليوم ورتّبيها بالأسهم.', move_up: 'أعلى', move_down: 'أسفل', hide: 'إخفاء', hidden_cards: 'بطاقات مخفية (اضغطي لإظهارها)', reset_default: 'الترتيب الافتراضي',
+  dc_priorities: 'أهم ثلاث أولويات', dc_timeline: 'الخط الزمني', dc_tasks: 'المهام والعادات', dc_prayers: 'الصلوات', dc_fasting: 'الصيام', dc_quran: 'ورد القرآن', dc_whisper: 'همسة اليوم', dc_mood: 'الشعور', dc_gratitude: 'الامتنان', dc_meals: 'الوجبات', dc_health: 'الصحة',
+  what_i_see: 'ما يظهر لي', what_i_see_hint: 'اختاري المجالات التي تهمّك؛ الباقي يُخفى ولا تُحذف بياناته.', customize: 'تخصيص',
+  ob_welcome: 'أهلًا بكِ في همسة لذاتي', ob_welcome_text: 'مساحتك الهادئة لتنظيم يومك وعبادتك ونفسك. لنضبطها لكِ في أربع خطوات قصيرة.', ob_privacy: 'بياناتك مشفّرة على جهازك قبل حفظها، ولا يقرؤها أحد غيرك.',
+  ob_where: 'أين أنتِ؟', ob_where_text: 'لحساب مواقيت الصلاة والقبلة والإفطار. يمكنك تخطّي هذه الخطوة.', ob_interests: 'ما الذي يهمّك؟', ob_interests_text: 'اختاري ما تريدين رؤيته الآن، ويمكنك تغييره متى شئتِ من الإعدادات.',
+  ob_notifs: 'تذكيرات لطيفة', ob_notifs_text: 'همسة صباحية، وتذكير بمواعيدك وورد القرآن، ورسالة شكر في المساء. تصل مشفّرة حتى والتطبيق مغلق.', ob_notifs_later: 'يمكنك تفعيلها لاحقًا من الإعدادات.',
+  ob_skip: 'تخطّي', ob_later: 'لاحقًا', ob_start: 'لنبدأ',
   ...wd(['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']),
 }
 
@@ -277,7 +285,7 @@ export const FR: Dict = {
   family_week: 'Agenda familial', add_family_hint: 'Ajoute les membres dans « Ma famille »', rate_method: 'Taux = faits ÷ (prévus − excusés − repos − annulés). Non noté ≠ échec.',
   prayers: 'Prières', rakaat: 'rak‘a', fard: 'obligatoire', pr_fajr: 'Fajr', pr_sunrise: 'Lever', pr_dhuhr: 'Dhuhr', pr_asr: '‘Asr', pr_maghrib: 'Maghrib', pr_isha: '‘Isha',
   excuse_active: 'Excuse active — non comptée comme manquement', excuse_active_long: 'Excuse active ce jour : les prières dispensées ne sont comptées ni comme manquement ni comme report. L’app ne prend aucune autre décision religieuse.',
-  set_prayer_location: 'Choisis ta position ou ta ville pour les horaires', w_prayers: 'Prière', w_quran: 'Coran', w_adhkar: 'Adhkar & chapelet', w_duas: 'Carnet d’invocations', w_sadaqat: 'Aumônes',
+  set_prayer_location: 'Choisis ta position ou ta ville pour les horaires', w_prayers: 'Prière', w_quran: 'Coran', w_adhkar: 'Adhkar', w_duas: 'Carnet d’invocations', w_sadaqat: 'Aumônes',
   w_lessons: 'Cours & savoir', w_tajweed: 'Tajwid', w_settings: 'Horaires & excuse', ps_done: 'À l’heure', ps_late: 'En retard', ps_missed: 'Manquée', excused: 'Excusée',
   sunan: 'Sunna & rawatib', customize_sunan: 'Personnaliser', sunan_note: 'Rawatib par défaut selon le hadith d’Umm Habiba (Muslim 728). Personnalise selon ta pratique.',
   sn_sunnah_fajr: 'Sunna du Fajr', sn_sunnah_dhuhr_before: 'Avant Dhuhr', sn_sunnah_dhuhr_after: 'Après Dhuhr', sn_sunnah_maghrib_after: 'Après Maghrib', sn_sunnah_isha_after: 'Après ‘Isha', sn_witr: 'Witr', sn_duha: 'Duha',
@@ -459,6 +467,14 @@ export const FR: Dict = {
   rm_eid_title: 'Aïd moubarak', rm_eid_card: 'Ouvre le mode Ramadan : ta lettre et ton bilan t’attendent 💌', rm_eid_text: 'Voici le bilan de ton mois, et ta lettre est maintenant ouverte. N’oublie pas les six jours de Shawwal.',
   rm_suhoor_title: 'C’est l’heure du suhoor', rm_suhoor_body: 'Prenez le suhoor, il y a en lui une bénédiction 🌙', rm_qadr_title: 'Ce soir, nuit {n}', rm_qadr_body: 'Peut-être la Nuit du Destin : Ô Allah, Tu es Pardonneur, Tu aimes le pardon, pardonne-moi',
   rm_zakat_title: 'Zakat al-fitr', rm_zakat_body: 'L’Aïd approche : pense à verser la zakat al-fitr avant la prière', rm_letter_push_title: 'Une lettre de toi t’attend', rm_letter_push_body: 'Aïd moubarak ! Ouvre la lettre que tu as écrite pendant le Ramadan',
+  wg_pray: 'Prière', wg_quran: 'Coran', wg_dhikr: 'Dhikr & dua', wg_fast: 'Jeûne', wg_more: 'Plus',
+  day_layout: 'Organiser la page du jour', day_layout_hint: 'Choisis les cartes affichées et leur ordre avec les flèches.', move_up: 'Monter', move_down: 'Descendre', hide: 'Masquer', hidden_cards: 'Cartes masquées (touche pour afficher)', reset_default: 'Ordre par défaut',
+  dc_priorities: 'Trois priorités', dc_timeline: 'Ligne du temps', dc_tasks: 'Tâches et habitudes', dc_prayers: 'Prières', dc_fasting: 'Jeûne', dc_quran: 'Wird du Coran', dc_whisper: 'Murmure du jour', dc_mood: 'Humeur', dc_gratitude: 'Gratitude', dc_meals: 'Repas', dc_health: 'Santé',
+  what_i_see: 'Ce que je vois', what_i_see_hint: 'Choisis les domaines qui t’intéressent ; les autres sont masqués, leurs données ne sont pas supprimées.', customize: 'Personnaliser',
+  ob_welcome: 'Bienvenue dans Hamsa li-Dhati', ob_welcome_text: 'Ton espace calme pour organiser ta journée, ton adoration et prendre soin de toi. Réglons-le en quatre petites étapes.', ob_privacy: 'Tes données sont chiffrées sur ton appareil avant d’être enregistrées ; personne d’autre ne peut les lire.',
+  ob_where: 'Où es-tu ?', ob_where_text: 'Pour les horaires de prière, la Qibla et l’iftar. Tu peux passer cette étape.', ob_interests: 'Qu’est-ce qui t’intéresse ?', ob_interests_text: 'Choisis ce que tu veux voir maintenant ; modifiable à tout moment dans les réglages.',
+  ob_notifs: 'Des rappels doux', ob_notifs_text: 'Un murmure le matin, tes rendez-vous et ton wird, un message de gratitude le soir. Chiffrés, même app fermée.', ob_notifs_later: 'Tu pourras les activer plus tard dans les réglages.',
+  ob_skip: 'Passer', ob_later: 'Plus tard', ob_start: 'Commencer',
   ...wd(['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']),
 }
 

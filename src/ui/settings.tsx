@@ -1,3 +1,4 @@
+import { DayLayoutEditor, DomainsPicker } from './onboarding'
 import { useState } from 'react'
 import { occurrencesOn } from '../lib/agenda'
 import { addDays, range } from '../lib/dates'
@@ -39,11 +40,17 @@ function download(name: string, text: string, type: string) {
 export function Settings() {
   const { t, lang, profile, setProfile, store, signOut, today, toast, tz } = useApp()
   const items = useRows('items'); const events = useRows('item_events')
-  const [showPolicy, setShowPolicy] = useState(false); const [rotate, setRotate] = useState(false); const [del, setDel] = useState(false)
+  const [showPolicy, setShowPolicy] = useState(false); const [layout, setLayout] = useState(false); const [rotate, setRotate] = useState(false); const [del, setDel] = useState(false)
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported')
   const zones = (Intl as any).supportedValuesOf ? (Intl as any).supportedValuesOf('timeZone') as string[] : [tz]
   return <div className="grid2">
     <ConflictsPanel />
+    <Card title={t('what_i_see')} icon="🧩">
+      <p className="muted small">{t('what_i_see_hint')}</p>
+      <DomainsPicker />
+      <Btn onClick={() => setLayout(true)}>✏️ {t('day_layout')}</Btn>
+      {layout && <DayLayoutEditor onClose={() => setLayout(false)} />}
+    </Card>
     <Card title={t('language_display')} icon="🌐">
       <Field label={t('language')}><Chips options={['ar', 'fr'] as const} value={lang} onChange={v => setProfile({ language: v })} render={o => o === 'ar' ? 'العربية' : 'Français'} /></Field>
       <Field label={t('theme')}><Chips options={['auto', 'light', 'dark'] as const} value={profile.theme || 'auto'} onChange={v => setProfile({ theme: v })} render={o => t('th_' + o)} /></Field>
@@ -156,7 +163,7 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
   </Modal>
 }
 
-function PushToggle() {
+export function PushToggle() {
   const { t, profile, setProfile, store, toast } = useApp()
   const [busy, setBusy] = useState(false)
   const vapid = getConfig().vapid

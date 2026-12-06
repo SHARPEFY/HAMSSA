@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { ADHKAR, DEFAULT_SUNAN, DHIKR_CATEGORIES, FARD, type Dhikr } from '../content/adhkar'
 import { TAJWEED } from '../content/tajweed'
 import { addDays, weekday } from '../lib/dates'
 import { FAST_TYPES, fastingInfo, hijriLabel, qadaBalance, toHijri, upcomingFasts } from '../lib/hijri'
 import { LocationCard } from './location'
-import { Misbaha } from './misbaha'
-import { DuaJournal } from './duas'
-import { QiblaTab } from './qibla'
+// opened on demand → loaded on demand (smaller first load)
+const Misbaha = lazy(() => import('./misbaha').then(m => ({ default: m.Misbaha })))
+const DuaJournal = lazy(() => import('./duas').then(m => ({ default: m.DuaJournal })))
+const QiblaTab = lazy(() => import('./qibla').then(m => ({ default: m.QiblaTab })))
 import { RamadanScreen } from './ramadan'
 import { increment, markDone, reopen, setCount, type Counter } from '../lib/dhikr'
 import { computeTimes, METHODS, PRAYERS, tzOffset } from '../lib/prayer'
@@ -65,19 +66,32 @@ export function PrayerStrip({ date }: { date: string }) {
 
 // ───────────── Worship screen ─────────────
 const TABS = ['prayers', 'qibla', 'fasting', 'ramadan', 'quran', 'misbaha', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
+type Tab = typeof TABS[number]
+/** 5 sections instead of 12 tabs; sub-links (#/…/worship/<tab>) keep working. */
+export const WORSHIP_GROUPS: { k: string; icon: string; tabs: Tab[] }[] = [
+  { k: 'pray', icon: '🕌', tabs: ['prayers', 'qibla'] },
+  { k: 'quran', icon: '📗', tabs: ['quran', 'tajweed'] },
+  { k: 'dhikr', icon: '📿', tabs: ['misbaha', 'adhkar', 'duas'] },
+  { k: 'fast', icon: '🌙', tabs: ['fasting', 'ramadan'] },
+  { k: 'more', icon: '✦', tabs: ['sadaqat', 'lessons', 'settings'] },
+]
 export function WorshipScreen() {
   const { t, nav, go } = useApp()
-  const tab = (nav.sub || 'prayers') as typeof TABS[number]
+  const tab = ((TABS as readonly string[]).includes(nav.sub || '') ? nav.sub : 'prayers') as Tab
+  const group = WORSHIP_GROUPS.find(g => g.tabs.includes(tab))!
   return <div>
-    <Chips options={TABS} value={tab} onChange={v => go({ sub: v, id: undefined }, true)} render={o => t('w_' + o)} />
+    <div className="seg">{WORSHIP_GROUPS.map(g => <button key={g.k} className={g === group ? 'on' : ''} onClick={() => g !== group && go({ sub: g.tabs[0], id: undefined }, true)}><span>{g.icon}</span><small>{t('wg_' + g.k)}</small></button>)}</div>
+    {group.tabs.length > 1 && <Chips options={group.tabs} value={tab} onChange={v => go({ sub: v, id: undefined }, true)} render={o => t('w_' + o)} />}
     {tab === 'prayers' && <PrayersTab />}
     {tab === 'fasting' && <FastingTab />}
     {tab === 'quran' && <QuranTab />}
+    <Suspense fallback={<p className="muted center">…</p>}>
     {tab === 'misbaha' && <Misbaha />}
     {tab === 'adhkar' && <AdhkarTab />}
     {tab === 'qibla' && <QiblaTab />}
     {tab === 'ramadan' && <RamadanScreen />}
     {tab === 'duas' && <DuaJournal />}
+    </Suspense>
     {tab === 'sadaqat' && <SadaqatTab />}
     {tab === 'lessons' && <LessonsTab />}
     {tab === 'tajweed' && <TajweedTab />}

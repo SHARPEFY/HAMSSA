@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { completionRate, conflicts, occurrencesOn, sumStats, trackerStats } from '../lib/agenda'
 import { addDays, addMonths, monthDays, monthKey, weekDays, weekKey, weekStart, weekday } from '../lib/dates'
 import { DOMAINS } from '../content/library'
@@ -12,6 +12,7 @@ import { MealsDay, MealsWeek } from './home'
 import { DuesList } from './budget'
 import { ReviewSummary } from './review'
 import { RamadanDayCard } from './ramadan'
+import { DayLayoutEditor, dayCardOrder, enabledDomains } from './onboarding'
 
 export function useAgenda() {
   const items = useRows('items')
@@ -43,12 +44,13 @@ function PeriodNotes({ type, pkey, fields }: { type: 'month' | 'week' | 'day'; p
 }
 
 function DomainCards({ period }: { period: { view: 'month' | 'week' | 'day'; date: string } }) {
-  const { t, go } = useApp()
-  return <div className="domains">{DOMAINS.map(d => (
+  const { t, go, profile } = useApp()
+  const on = enabledDomains(profile)
+  return <div className="domains">{DOMAINS.filter(d => on.includes(d.k)).map(d => (
     <button key={d.k} className={`domain d-${d.k}`} onClick={() => go({ ...period, domain: d.k, sub: undefined })}>
       <span className="d-ic">{d.icon}</span><span>{t('d_' + d.k)}</span>
     </button>
-  ))}</div>
+  ))}<button className="domain more" onClick={() => go({ view: 'settings' })}><span className="d-ic">＋</span><span>{t('customize')}</span></button></div>
 }
 
 // ───────────── MONTH ─────────────
@@ -166,6 +168,28 @@ export function DayView() {
   const untimed = occ.filter(o => !o.item.start_time)
   const clash = conflicts(occ)
   const [add, setAdd] = useState(false)
+  const [layout, setLayout] = useState(false)
+  const dayCard = (k: string) => {
+    switch (k) {
+      case 'priorities': return <PeriodNotes type="day" pkey={d} fields={['priorities']} />
+      case 'timeline': return <Card title={t('timeline')} icon="🕰️" action={<Btn kind="ghost" onClick={() => setAdd(true)}>＋</Btn>}>
+        {clash.length > 0 && <p className="warn-box">⚠ {t('conflict_times')}: {clash.map(([a, b]) => `${a.item.title} / ${b.item.title}`).join('، ')}</p>}
+        {timed.length ? <ul className="occs timeline">{timed.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={d} />)}</ul> : <Empty>{t('no_appointments')}</Empty>}
+      </Card>
+      case 'tasks': return <Card title={t('tasks_habits')} icon="✅" action={<Btn kind="ghost" onClick={() => setAdd(true)}>＋</Btn>}>
+        {untimed.length ? <ul className="occs">{untimed.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={d} />)}</ul> : <Empty>{t('add_first_task')}</Empty>}
+      </Card>
+      case 'prayers': return <PrayerStrip date={d} />
+      case 'fasting': return <FastingTodayCard date={d} />
+      case 'quran': return <QuranTodayCard date={d} />
+      case 'meals': return <MealsDay date={d} />
+      case 'health': return <HealthQuick date={d} />
+      case 'mood': return <MoodQuick date={d} />
+      case 'gratitude': return <GratitudeQuick date={d} />
+      case 'whisper': return <WhisperCard date={d} />
+      default: return null
+    }
+  }
   return <div className="period">
     <div className="period-nav">
       <Btn kind="ghost" onClick={() => go({ date: addDays(d, -1) })}>‹</Btn>
@@ -173,24 +197,11 @@ export function DayView() {
       <Btn kind="ghost" onClick={() => go({ date: addDays(d, 1) })}>›</Btn>
     </div>
     <div className="grid2">
-      <RamadanDayCard date={d} />
-      <PeriodNotes type="day" pkey={d} fields={['priorities']} />
-      <Card title={t('timeline')} icon="🕰️" action={<Btn kind="ghost" onClick={() => setAdd(true)}>＋</Btn>}>
-        {clash.length > 0 && <p className="warn-box">⚠ {t('conflict_times')}: {clash.map(([a, b]) => `${a.item.title} / ${b.item.title}`).join('، ')}</p>}
-        {timed.length ? <ul className="occs timeline">{timed.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={d} />)}</ul> : <Empty>{t('no_appointments')}</Empty>}
-      </Card>
-      <Card title={t('tasks_habits')} icon="✅" action={<Btn kind="ghost" onClick={() => setAdd(true)}>＋</Btn>}>
-        {untimed.length ? <ul className="occs">{untimed.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={d} />)}</ul> : <Empty>{t('add_first_task')}</Empty>}
-      </Card>
-      <PrayerStrip date={d} />
-      <FastingTodayCard date={d} />
-      <QuranTodayCard date={d} />
-      <MealsDay date={d} />
-      <HealthQuick date={d} />
-      <MoodQuick date={d} />
-      <GratitudeQuick date={d} />
-      <WhisperCard date={d} />
+      {enabledDomains(profile).includes('worship') && <RamadanDayCard date={d} />}
+      {dayCardOrder(profile).map(k => <Fragment key={k}>{dayCard(k)}</Fragment>)}
     </div>
+    <p className="center"><button className="link small" onClick={() => setLayout(true)}>✏️ {t('day_layout')}</button></p>
+    {layout && <DayLayoutEditor onClose={() => setLayout(false)} />}
     <h3 className="sec">{t('domains')}</h3>
     <DomainCards period={{ view: 'day', date: d }} />
     {add && <ItemForm initial={{ current_date_: d }} onClose={() => setAdd(false)} />}
