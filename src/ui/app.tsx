@@ -349,7 +349,8 @@ function usePushSync(ctx: Ctx) {
       try {
         const plan = planPushes({ items: store.all('items'), events: store.all('item_events'), plans: store.all('quran_plans'), progress: store.all('quran_progress'), profile, today, now: new Date(), idFor: keyId, t,
           wdata: whisperData(store, profile, t), lang: ctx.lang, fallback: d => whisperOfDay(d, ctx.lang).text,
-          duas: store.all('dhikr_items'), prayerTimes: d => timesForProfile(profile, d) })
+          duas: store.all('dhikr_items'), prayerTimes: d => timesForProfile(profile, d),
+          ramadan: { hasLetter: y => !!store.get('journal_entries', keyId('ramadan-letter', String(y)))?.body?.trim(), zakatPaid: y => !!store.get('period_notes', keyId('period', 'month', 'R' + y))?.zakat?.paid_on } })
         await syncPushJobs(sb, store, dek, plan)
       } catch { /* retried on next change */ }
     }, 4000)

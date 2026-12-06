@@ -11,6 +11,7 @@ import { HealthQuick } from './health'
 import { MealsDay, MealsWeek } from './home'
 import { DuesList } from './budget'
 import { ReviewSummary } from './review'
+import { RamadanDayCard } from './ramadan'
 
 export function useAgenda() {
   const items = useRows('items')
@@ -172,6 +173,7 @@ export function DayView() {
       <Btn kind="ghost" onClick={() => go({ date: addDays(d, 1) })}>›</Btn>
     </div>
     <div className="grid2">
+      <RamadanDayCard date={d} />
       <PeriodNotes type="day" pkey={d} fields={['priorities']} />
       <Card title={t('timeline')} icon="🕰️" action={<Btn kind="ghost" onClick={() => setAdd(true)}>＋</Btn>}>
         {clash.length > 0 && <p className="warn-box">⚠ {t('conflict_times')}: {clash.map(([a, b]) => `${a.item.title} / ${b.item.title}`).join('، ')}</p>}

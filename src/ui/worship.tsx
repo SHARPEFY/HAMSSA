@@ -7,6 +7,7 @@ import { LocationCard } from './location'
 import { Misbaha } from './misbaha'
 import { DuaJournal } from './duas'
 import { QiblaTab } from './qibla'
+import { RamadanScreen } from './ramadan'
 import { increment, markDone, reopen, setCount, type Counter } from '../lib/dhikr'
 import { computeTimes, METHODS, PRAYERS, tzOffset } from '../lib/prayer'
 import {
@@ -63,7 +64,7 @@ export function PrayerStrip({ date }: { date: string }) {
 }
 
 // ───────────── Worship screen ─────────────
-const TABS = ['prayers', 'qibla', 'fasting', 'quran', 'misbaha', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
+const TABS = ['prayers', 'qibla', 'fasting', 'ramadan', 'quran', 'misbaha', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
 export function WorshipScreen() {
   const { t, nav, go } = useApp()
   const tab = (nav.sub || 'prayers') as typeof TABS[number]
@@ -75,6 +76,7 @@ export function WorshipScreen() {
     {tab === 'misbaha' && <Misbaha />}
     {tab === 'adhkar' && <AdhkarTab />}
     {tab === 'qibla' && <QiblaTab />}
+    {tab === 'ramadan' && <RamadanScreen />}
     {tab === 'duas' && <DuaJournal />}
     {tab === 'sadaqat' && <SadaqatTab />}
     {tab === 'lessons' && <LessonsTab />}

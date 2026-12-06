@@ -28,11 +28,11 @@ function Delta({ a, b, unit = '' }: { a: number; b: number; unit?: string }) {
   return <small className={d > 0 ? 'pos' : 'muted'}> {d > 0 ? '▲' : '▼'}{Math.abs(d)}{unit}</small>
 }
 
-export function ReviewSummary({ days, type }: { days: string[]; type: 'week' | 'month' }) {
+export function ReviewSummary({ days, type }: { days: string[]; type: 'week' | 'month' | 'ramadan' }) {
   const { t, lang, today } = useApp()
   const { cur: r, prev } = useReview(days)
   const started = days[0] <= today
-  const title = t(type === 'week' ? 'auto_review_week' : 'auto_review_month')
+  const title = t('auto_review_' + type)
   if (!started) return null
   if (isEmptyReview(r)) return <Card title={title} icon="🌿"><Empty>{t('review_empty')}</Empty></Card>
   const ins = reviewInsights(r)

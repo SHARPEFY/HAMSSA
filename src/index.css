@@ -291,3 +291,32 @@ body { overflow-x: hidden; } .period-nav h2 { min-width: 0; } .hijri { white-spa
 .review-quotes { background: var(--sage-soft); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }
 .review-quotes p { margin: 4px 0; }
 .review-ins ul { margin: 4px 0; padding-inline-start: 20px; }
+
+/* ── Ramadan ── */
+.ramadan-hero, .ramadan-card { background: linear-gradient(160deg, #2c2547 0%, #4a3b6b 60%, #6b5390 100%); color: #f6f1e7; }
+.ramadan-hero .muted, .ramadan-card .muted, .ramadan-hero small, .ramadan-card small { color: #d8cfe6; }
+.ramadan-hero h3, .ramadan-card h3, .ramadan-hero .card-title, .ramadan-card .card-title { color: #f6d98b; }
+.ramadan-hero.eid, .ramadan-card.eid { background: linear-gradient(160deg, #5b3f7a, #c79a4a); }
+.rm-big { font-size: 1.35rem; font-weight: 700; margin: 4px 0; color: #f6d98b; }
+.fast-clock { text-align: center; }
+.fc-label { margin: 0; opacity: .9; }
+.fc-time { font-size: 2.4rem; font-weight: 700; letter-spacing: 1px; margin: 2px 0; font-variant-numeric: tabular-nums; color: #f6d98b; }
+.fc-bar { height: 8px; background: rgba(255,255,255,.18); border-radius: 8px; overflow: hidden; margin: 6px 0 10px; }
+.fc-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f6d98b, #f2b766); border-radius: 8px; }
+.fast-times { display: flex; justify-content: space-around; gap: 8px; flex-wrap: wrap; font-size: .95rem; }
+.rm-intention { margin-top: 10px; text-align: center; font-style: italic; }
+.ramadan-card .deed, .ramadan-hero .deed { background: rgba(255,255,255,.12); color: inherit; border-color: transparent; }
+.deeds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.deed { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; min-height: 40px; color: var(--text); }
+.deed.on { background: var(--sage-soft); border-color: var(--sage); }
+.ramadan-card .deed.on { background: rgba(246,217,139,.3); }
+.deeds.compact .deed { padding: 4px 10px; min-height: 34px; font-size: .9rem; }
+.moons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+.moon { background: none; border: 2px solid transparent; border-radius: 12px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; color: var(--muted); min-width: 0; }
+.moon.active { border-color: var(--mauve); }
+.moon small { font-size: .72rem; }
+.moon-dark { fill: #3b3350; } .moon-lit { fill: #f6d98b; }
+.checklist { list-style: none; padding: 0; margin: 0; } .checklist li { padding: 6px 0; cursor: pointer; } .checklist li.done { color: var(--muted); text-decoration: line-through; }
+li.tonight { font-weight: 700; color: var(--mauve); }
+.letter .sealed { text-align: center; background: var(--rose-soft); border-radius: 12px; padding: 12px; }
+.letter-body { white-space: pre-wrap; line-height: 1.9; background: var(--rose-soft); border-radius: 12px; padding: 12px; }

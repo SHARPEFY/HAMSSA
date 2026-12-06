@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { occurrencesOn } from './agenda'
 import { addDays, toMin, weekday } from './dates'
 import { fastingInfo } from './hijri'
+import { oddNights, ramadanInfo } from './ramadan'
 import { tzOffset, type PrayerTimes } from './prayer'
 import { seal } from './vault'
 import type { Store } from './store'
@@ -57,7 +58,7 @@ export function duaMoment(d: string, hijriOffset: number): 'friday' | 'arafah' |
 }
 
 /** Pure: which reminders should exist for the next `days` days. */
-export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string; duas?: Row[]; prayerTimes?: (date: string) => PrayerTimes | null; weekStartDay?: number }): PlannedPush[] {
+export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string; duas?: Row[]; prayerTimes?: (date: string) => PrayerTimes | null; weekStartDay?: number; ramadan?: { hasLetter: (hYear: number) => boolean; zakatPaid: (hYear: number) => boolean } }): PlannedPush[] {
   const { items, events, plans, progress, profile, today, now, t } = o
   const tz = profile.timezone || 'Africa/Algiers'
   const out: PlannedPush[] = []
@@ -95,6 +96,21 @@ export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progr
         const dua = open[hashStr(d) % open.length]
         out.push({ id: o.idFor('push-dua', d), fire_at: fire, tag: 'dua-' + d, title: '🤲 ' + t('dua_time_' + moment), body: String(dua.text_ar).slice(0, 160), url: '/#/day/' + d + '/worship/duas' })
       }
+    }
+    // 🌙 Ramadan: suhoor (opt-in, explicit so allowed in quiet hours), odd nights of the last ten, zakat al-fitr, Eid letter
+    const ri = ramadanInfo(d, Number(profile.hijri_offset || 0))
+    if (ri) {
+      const pt = o.prayerTimes?.(d)
+      const at = (min: number, id: string, title: string, body: string, url: string, respectQuiet = true) => {
+        const fire = toInstant(d, hhmm(Math.max(0, min)), tz)
+        if ((!respectQuiet || !quiet(min)) && new Date(fire) > now) out.push({ id: o.idFor(id, d), fire_at: fire, tag: id + '-' + d, title, body, url })
+      }
+      const url = '/#/day/' + d + '/worship/ramadan'
+      if (ri.phase === 'ramadan' && profile.notify_suhoor === true && pt?.fajr) at(toMin(pt.fajr)! - Number(profile.suhoor_before ?? 40), 'push-suhoor', '🌙 ' + t('rm_suhoor_title'), t('rm_suhoor_body'), url, false)
+      const night = oddNights(ri.days).find(x => x.eve === d)
+      if (night && profile.notify_qadr !== false) at(toMin(pt?.isha) ?? toMin('20:30')!, 'push-qadr', '✨ ' + t('rm_qadr_title', { n: night.n }), t('rm_qadr_body'), url)
+      if (ri.phase === 'ramadan' && ri.day === 27 && profile.notify_zakat !== false && !o.ramadan?.zakatPaid(ri.hYear)) at(toMin('12:00')!, 'push-zakat', '🌾 ' + t('rm_zakat_title'), t('rm_zakat_body'), url)
+      if (d === ri.eid && o.ramadan?.hasLetter(ri.hYear)) at(toMin('09:00')!, 'push-letter', '💌 ' + t('rm_letter_push_title'), t('rm_letter_push_body'), url)
     }
     // 🌿 weekly / monthly review, at the end of the period
     if (profile.notify_review !== false) {
