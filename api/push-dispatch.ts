@@ -18,7 +18,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 export async function POST(req: Request) {
-  if (!SECRET || req.headers.get('x-push-secret') !== SECRET) return new Response('forbidden', { status: 403 })
+  if (!SECRET || req.headers.get('x-push-secret') !== SECRET) { console.warn('push-dispatch: forbidden', { hasSecret: !!SECRET }); return new Response('forbidden', { status: 403 }) }
   webpush.setVapidDetails('mailto:noreply@hamssa-navy.vercel.app', process.env.VITE_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!)
   const rows: { job_id: string; user_id: string; payload: string; tag: string | null; endpoint: string; p256dh: string; auth: string }[] =
     (await rpc('claim_due_push_jobs', { p_secret: SECRET })) || []
@@ -36,6 +36,7 @@ export async function POST(req: Request) {
       else failed++
     }
   }))
+  console.log('push-dispatch', JSON.stringify({ jobs: rows.length, sent, dropped, failed }))
   return Response.json({ jobs: rows.length, sent, dropped, failed })
 }
 export function GET() { return new Response('ok') }
