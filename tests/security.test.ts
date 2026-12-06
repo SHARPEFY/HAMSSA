@@ -16,7 +16,6 @@ create table storage.objects(id uuid primary key default gen_random_uuid(), buck
 create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name,'/') $$;
 grant usage on schema public, auth, storage to authenticated, anon;
 grant execute on function auth.uid(), auth.jwt() to authenticated, anon;
-grant select on auth.mfa_factors to authenticated;
 `
 const U1 = '11111111-1111-1111-1111-111111111111'
 function strip003(sql: string) {
@@ -27,6 +26,7 @@ async function setup() {
   await db.exec(STUB)
   for (const f of ['001_schema.sql', '002_privacy.sql']) await db.exec(readFileSync('supabase/migrations/' + f, 'utf8'))
   await db.exec(strip003(readFileSync('supabase/migrations/003_security_push.sql', 'utf8')))
+  if (!process.env.SKIP004) await db.exec(readFileSync('supabase/migrations/004_fix_mfa_policy.sql', 'utf8'))
   await db.exec(`grant select, insert, update on all tables in schema public to authenticated; insert into auth.users values ('${U1}')`)
   return db
 }
