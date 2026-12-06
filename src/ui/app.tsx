@@ -244,7 +244,7 @@ function useReminders(ctx: Ctx) {
       const send = (key: string, title: string, body: string) => {
         if (sent.includes(key)) return
         sent.push(key); localStorage.setItem('sent_notifs', JSON.stringify(sent.slice(-300)))
-        try { new Notification(title, { body, tag: key, icon: '/icon-192.png' }) } catch { /* ignore */ }
+        try { new Notification(title, { body, tag: key, icon: import.meta.env.BASE_URL + 'icon-192.png' }) } catch { /* ignore */ }
       }
       if (profile.notify_items !== false) {
         for (const o of occurrencesOn(today, store.all('items'), store.all('item_events'), today, false)) {

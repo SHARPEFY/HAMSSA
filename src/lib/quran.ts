@@ -69,7 +69,7 @@ export class Mushaf {
 }
 
 const cache: Partial<Record<Riwaya, Promise<Mushaf>>> = {}
-export function loadMushaf(r: Riwaya, base = '/quran/'): Promise<Mushaf> {
+export function loadMushaf(r: Riwaya, base = (((import.meta as any).env?.BASE_URL as string) ?? '/') + 'quran/'): Promise<Mushaf> {
   return (cache[r] ??= fetch(`${base}${r}.json`).then(x => { if (!x.ok) throw new Error('quran data'); return x.json() }).then(d => new Mushaf(d)))
 }
 
