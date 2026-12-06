@@ -4,6 +4,7 @@ import { TAJWEED } from '../content/tajweed'
 import { addDays, weekday } from '../lib/dates'
 import { FAST_TYPES, fastingInfo, hijriLabel, qadaBalance, toHijri, upcomingFasts } from '../lib/hijri'
 import { LocationCard } from './location'
+import { Misbaha } from './misbaha'
 import { increment, markDone, reopen, setCount, type Counter } from '../lib/dhikr'
 import { computeTimes, METHODS, PRAYERS, tzOffset } from '../lib/prayer'
 import {
@@ -44,7 +45,7 @@ export function PrayerStrip({ date }: { date: string }) {
     if (next) store.save('prayer_logs', { id, log_date: date, prayer_key: k, status: 'done', deleted_at: null })
     else store.remove('prayer_logs', id)
   }
-  return <Card title={t('prayers')} icon="🕌" action={<Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'prayers' })}>›</Btn>}>
+  return <Card title={t('prayers')} icon="🕌" action={<div className="row"><Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'misbaha' })} aria-label={t('w_misbaha')}>📿</Btn><Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'prayers' })}>›</Btn></div>}>
     {excused && <p className="info-box">🌙 {t('excuse_active')}</p>}
     <div className="prayers">
       {FARD.map(p => {
@@ -60,7 +61,7 @@ export function PrayerStrip({ date }: { date: string }) {
 }
 
 // ───────────── Worship screen ─────────────
-const TABS = ['prayers', 'fasting', 'quran', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
+const TABS = ['prayers', 'fasting', 'quran', 'misbaha', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
 export function WorshipScreen() {
   const { t, nav, go } = useApp()
   const tab = (nav.sub || 'prayers') as typeof TABS[number]
@@ -69,6 +70,7 @@ export function WorshipScreen() {
     {tab === 'prayers' && <PrayersTab />}
     {tab === 'fasting' && <FastingTab />}
     {tab === 'quran' && <QuranTab />}
+    {tab === 'misbaha' && <Misbaha />}
     {tab === 'adhkar' && <AdhkarTab />}
     {tab === 'duas' && <PersonalDuas />}
     {tab === 'sadaqat' && <SadaqatTab />}

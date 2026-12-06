@@ -181,6 +181,9 @@ export const AR: Dict = {
   qada_explain: 'يُحسب: أيام رمضان المسجّلة «معذورة» أو «لم أصم» + الأيام السابقة − أيام صيام «قضاء». التطبيق لا يُفتي؛ هذا عدّاد يساعدك فقط.',
   upcoming_fasts: 'أيام صيام قادمة', fast_weekly_note: 'صيام الإثنين والخميس يظهر في يومه. الأيام وفق التقويم الهجري مع تعديلك.', ramadan_legend: 'أخضر: صُمت · بنفسجي: معذورة · وردي: لم أصم',
   fasting_this_month: 'صيام هذا الشهر', n_fast_days: '{n} يوم صيام مسجّل', sn_tarawih: 'التراويح', fast_metric: 'أيام الصيام المسجّلة في الفترة؛ المعذور لا يُحسب تقصيرًا.',
+  w_misbaha: 'المسبحة', misbaha_free: 'تسبيح حر (بدون نص محدد)', misbaha_choose: 'ماذا تسبّحين؟', misbaha_sequences: 'تسلسل', misbaha_items: 'الأذكار والأدعية', seq_after_prayer: 'تسبيح ما بعد الصلاة (33·33·33·1)', seq_before_sleep: 'تسبيح النوم (33·33·34)',
+  misbaha_round: 'الدورة:', no_rounds: 'بدون', rounds: 'الدورات', focus_mode: 'وضع التركيز', exit_focus: 'خروج', misbaha_settings: 'إعدادات المسبحة', misbaha_vibrate: 'اهتزاز مع كل تسبيحة', misbaha_sound: 'صوت نقرة خفيف', misbaha_awake: 'إبقاء الشاشة مضاءة أثناء التسبيح',
+  misbaha_note: 'الاهتزاز يعمل على أندرويد؛ الآيفون لا يسمح به لتطبيقات الويب. العدّ نفسه المحفوظ في قسم الأذكار، فلا ازدواج.', misbaha_today: 'اليوم', misbaha_total_today: 'تسبيحة اليوم في كل الأذكار',
   ...wd(['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']),
 }
 
@@ -347,6 +350,9 @@ export const FR: Dict = {
   qada_explain: 'Calcul : jours de Ramadan notés « excusée » ou « non jeûné » + jours antérieurs − jeûnes de rattrapage. L’app ne donne pas d’avis religieux ; c’est un simple compteur.',
   upcoming_fasts: 'Jeûnes à venir', fast_weekly_note: 'Lundi et jeudi apparaissent le jour même. Dates selon le calendrier hégirien ajusté.', ramadan_legend: 'Vert : jeûné · mauve : excusée · rose : non jeûné',
   fasting_this_month: 'Jeûne ce mois-ci', n_fast_days: '{n} jour(s) de jeûne noté(s)', sn_tarawih: 'Tarawih', fast_metric: 'Jours de jeûne notés sur la période ; l’excusé n’est pas un manquement.',
+  w_misbaha: 'Chapelet', misbaha_free: 'Tasbih libre (sans texte)', misbaha_choose: 'Que veux-tu réciter ?', misbaha_sequences: 'Séquences', misbaha_items: 'Adhkar et invocations', seq_after_prayer: 'Tasbih après la prière (33·33·33·1)', seq_before_sleep: 'Tasbih du coucher (33·33·34)',
+  misbaha_round: 'Tour :', no_rounds: 'Aucun', rounds: 'Tours', focus_mode: 'Mode concentration', exit_focus: 'Quitter', misbaha_settings: 'Réglages du chapelet', misbaha_vibrate: 'Vibration à chaque grain', misbaha_sound: 'Petit son de clic', misbaha_awake: 'Garder l’écran allumé pendant le tasbih',
+  misbaha_note: 'La vibration fonctionne sur Android ; l’iPhone ne l’autorise pas aux apps web. Les comptes sont les mêmes que dans Adhkar, sans doublon.', misbaha_today: 'Aujourd’hui', misbaha_total_today: 'tasbih aujourd’hui, tous adhkar confondus',
   ...wd(['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']),
 }
 
