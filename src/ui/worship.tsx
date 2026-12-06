@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ADHKAR, DEFAULT_SUNAN, DHIKR_CATEGORIES, FARD, type Dhikr } from '../content/adhkar'
 import { TAJWEED } from '../content/tajweed'
 import { addDays, weekday } from '../lib/dates'
+import { FAST_TYPES, fastingInfo, hijriLabel, qadaBalance, toHijri, upcomingFasts } from '../lib/hijri'
+import { LocationCard } from './location'
 import { increment, markDone, reopen, setCount, type Counter } from '../lib/dhikr'
-import { computeTimes, CITIES, METHODS, PRAYERS, tzOffset } from '../lib/prayer'
+import { computeTimes, METHODS, PRAYERS, tzOffset } from '../lib/prayer'
 import {
   changePace, chunkEnd, describeRange, donePointer, estimateFinish, loadMushaf, planSequence, todayView, UNIT_PRESETS,
   type Mushaf, type PlanConfig, type Riwaya, type Track, type Unit,
@@ -21,7 +23,7 @@ export function useExcused(date: string) {
   return manual || linked
 }
 
-function usePrayerTimes(date: string) {
+export function usePrayerTimes(date: string) {
   const { profile } = useApp()
   const loc = profile.prayer_location as { lat: number; lng: number; tz: string; name: string } | undefined
   if (!loc) return null
@@ -58,13 +60,14 @@ export function PrayerStrip({ date }: { date: string }) {
 }
 
 // ───────────── Worship screen ─────────────
-const TABS = ['prayers', 'quran', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
+const TABS = ['prayers', 'fasting', 'quran', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
 export function WorshipScreen() {
   const { t, nav, go } = useApp()
   const tab = (nav.sub || 'prayers') as typeof TABS[number]
   return <div>
     <Chips options={TABS} value={tab} onChange={v => go({ sub: v, id: undefined }, true)} render={o => t('w_' + o)} />
     {tab === 'prayers' && <PrayersTab />}
+    {tab === 'fasting' && <FastingTab />}
     {tab === 'quran' && <QuranTab />}
     {tab === 'adhkar' && <AdhkarTab />}
     {tab === 'duas' && <PersonalDuas />}
@@ -99,7 +102,7 @@ function PrayersTab() {
       </div>)}
     </Card>
     <Card title={t('sunan')} icon="✨">
-      {sunanCfg.filter(s => enabled.includes(s.key)).map(s => <div key={s.key} className="prayer-row">
+      {[...sunanCfg.filter(s => enabled.includes(s.key)), ...(fastingInfo(date, Number(profile.hijri_offset || 0)).some(r => r.key === 'ramadan') ? [{ key: 'tarawih', prayer: 'isha', when: 'after', rakaat: profile.tarawih_rakaat || 8 }] : [])].map(s => <div key={s.key} className="prayer-row">
         <div><b>{t('sn_' + s.key)}</b> <small>{s.rakaat} {t('rakaat')}</small></div>
         <button className={`sbtn s-done ${st(s.key) === 'done' ? 'on' : ''}`} onClick={() => set(s.key, st(s.key) === 'done' ? null : 'done')}>✓</button>
       </div>)}
@@ -120,35 +123,109 @@ function PrayersTab() {
 }
 
 function WorshipSettings() {
-  const { t, profile, setProfile, toast } = useApp()
-  const geo = () => {
-    if (!navigator.geolocation) return toast(t('geo_unavailable'))
-    navigator.geolocation.getCurrentPosition(p => {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-      setProfile({ prayer_location: { lat: +p.coords.latitude.toFixed(4), lng: +p.coords.longitude.toFixed(4), tz, name: t('my_location') } })
-    }, () => toast(t('geo_denied')))
-  }
+  const { t, lang, profile, setProfile, today } = useApp()
+  const off = Number(profile.hijri_offset || 0)
   return <div className="grid2">
-    <Card title={t('prayer_location')} icon="📍">
+    <LocationCard />
+    <Card title={t('calc_settings')} icon="🧭">
       <div className="form">
-        <Btn onClick={geo}>{t('use_my_location')}</Btn>
-        <Field label={t('or_choose_city')}><select value={profile.prayer_location?.name || ''} onChange={e => {
-          const c = CITIES.find(x => x.name === e.target.value); if (c) setProfile({ prayer_location: c, prayer_method: c.method })
-        }}><option value="">—</option>{CITIES.map(c => <option key={c.name}>{c.name}</option>)}</select></Field>
-        <Field label={t('method')}><select value={profile.prayer_method || 'algeria'} onChange={e => setProfile({ prayer_method: e.target.value })}>
+        <Field label={t('method')}><select value={profile.prayer_method || 'algeria'} onChange={e => setProfile({ prayer_method: e.target.value, prayer_method_manual: true })}>
           {Object.keys(METHODS).map(m => <option key={m} value={m}>{t('m_' + m)}</option>)}</select></Field>
         <Field label={t('asr_method')}><select value={profile.asr_factor || 1} onChange={e => setProfile({ asr_factor: Number(e.target.value) })}>
           <option value={1}>{t('asr_standard')}</option><option value={2}>{t('asr_hanafi')}</option></select></Field>
-        <p className="muted small">{t('location_privacy')}</p>
       </div>
     </Card>
-    <Card title={t('excuse_settings')} icon="🌙">
+    <Card title={t('hijri_calendar')} icon="🌙">
+      <p>{t('today')}: <b>{hijriLabel(toHijri(today, off), lang)}</b></p>
+      <Field label={t('hijri_offset')}><div className="row">{[-2, -1, 0, 1, 2].map(n => <button key={n} className={`chip ${off === n ? 'on' : ''}`} onClick={() => setProfile({ hijri_offset: n })}>{n > 0 ? '+' + n : n}</button>)}</div></Field>
+      <p className="muted small">{t('hijri_offset_explain')}</p>
+    </Card>
+    <Card title={t('excuse_settings')} icon="🌸">
       <label className="check"><input type="checkbox" checked={profile.cycle_worship_link === true} onChange={e => setProfile({ cycle_worship_link: e.target.checked })} />{t('link_cycle_worship')}</label>
       <p className="muted small">{t('excuse_explain')}</p>
     </Card>
   </div>
 }
 
+// ───────────── Fasting ─────────────
+const FAST_STATUSES = ['done', 'excused', 'missed'] as const
+export function useFastLog(date: string) {
+  const id = keyId('prayer', date, 'fast')
+  const row = useRows('prayer_logs', r => r.id === id, [date])[0]
+  return { id, row }
+}
+export function HijriBadge({ date }: { date: string }) {
+  const { lang, profile } = useApp()
+  return <span className="hijri">{hijriLabel(toHijri(date, Number(profile.hijri_offset || 0)), lang)}</span>
+}
+function FastLogger({ date }: { date: string }) {
+  const { t, store, profile } = useApp()
+  const { id, row } = useFastLog(date)
+  const off = Number(profile.hijri_offset || 0)
+  const reasons = fastingInfo(date, off)
+  const forbidden = reasons.some(r => r.kind === 'forbidden')
+  const ramadan = reasons.some(r => r.key === 'ramadan')
+  const excusedByCycle = useExcused(date)
+  const [type, setType] = useState<string>(row?.fast_type || (ramadan ? 'ramadan' : 'nafl'))
+  const set = (status: string | null) => {
+    if (!status) return store.remove('prayer_logs', id)
+    store.save('prayer_logs', { id, log_date: date, prayer_key: 'fast', status, fast_type: type, deleted_at: null })
+  }
+  if (forbidden && !row) return <p className="warn-box small">⛔ {t('fast_forbidden_day')}</p>
+  return <div className="form">
+    {excusedByCycle && !row && <p className="info-box small">🌸 {t('fast_cycle_hint')}</p>}
+    <Chips options={FAST_TYPES} value={type as any} onChange={v => { setType(v); if (row) store.save('prayer_logs', { id, fast_type: v }) }} render={o => t('ft_' + o)} />
+    <div className="row wrap">{FAST_STATUSES.map(st => <button key={st} className={`sbtn s-${st} ${row?.status === st && !row?.deleted_at ? 'on' : ''}`} onClick={() => set(row?.status === st && !row?.deleted_at ? null : st)}>{t('fs_' + st)}</button>)}</div>
+  </div>
+}
+export function FastingTodayCard({ date }: { date: string }) {
+  const { t, go, profile } = useApp()
+  const off = Number(profile.hijri_offset || 0)
+  const reasons = fastingInfo(date, off)
+  const { row } = useFastLog(date)
+  const times = usePrayerTimes(date)
+  if (!reasons.length && !row) return null
+  const ramadan = reasons.some(r => r.key === 'ramadan')
+  return <Card title={t('fasting_today')} icon="🌙" action={<Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'fasting' })}>›</Btn>}>
+    <div className="chips">{reasons.map(r => <span key={r.key} className={`chip fast-${r.kind}`}>{t('fr_' + r.key)}</span>)}</div>
+    {times && (ramadan || row?.status === 'done' || reasons.some(r => r.kind === 'sunnah')) && <p className="small">🌅 {t('suhoor_until')} <b>{times.fajr}</b> · 🌇 {t('iftar_at')} <b>{times.maghrib}</b></p>}
+    <FastLogger date={date} />
+  </Card>
+}
+function FastingTab() {
+  const { t, lang, nav, today, profile, setProfile } = useApp()
+  const off = Number(profile.hijri_offset || 0)
+  const logs = useRows('prayer_logs', r => r.prayer_key === 'fast')
+  const q = qadaBalance(logs as any, off, Number(profile.qada_carry || 0))
+  const h = toHijri(nav.date, off)
+  const up = upcomingFasts(today, 45, off)
+  // Ramadan grid of the current/most recent Hijri year
+  const ramadanDays: string[] = []
+  if (h) { const Y = h.m >= 9 ? h.y : h.y - 1; const back = h.m >= 9 ? (h.m - 9) * 30 + h.d + 2 : (h.m + 3) * 30 + h.d + 2; for (let i = -back - 2; i <= -back + 34; i++) { const d = addDays(nav.date, i); const hh = toHijri(d, off); if (hh && hh.y === Y && hh.m === 9) ramadanDays.push(d) } }
+  const monthDone = logs.filter(l => l.status === 'done' && l.log_date.slice(0, 7) === nav.date.slice(0, 7)).length
+  return <div className="grid2">
+    <Card title={`${t('fasting')} — ${fmtDate(nav.date, lang, { weekday: 'long', day: 'numeric', month: 'long' })}`} icon="🌙">
+      <p><HijriBadge date={nav.date} /></p>
+      <div className="chips">{fastingInfo(nav.date, off).map(r => <span key={r.key} className={`chip fast-${r.kind}`} title={r.ref}>{t('fr_' + r.key)}</span>)}</div>
+      <FastLogger date={nav.date} />
+    </Card>
+    <Card title={t('qada')} icon="📿">
+      <div className="row around"><div className="stat"><b>{q.owed}</b><small>{t('qada_owed')}</small></div><div className="stat"><b>{q.made}</b><small>{t('qada_made')}</small></div><div className="stat"><b className={q.remaining ? 'warn' : 'pos'}>{q.remaining}</b><small>{t('remaining')}</small></div></div>
+      <Field label={t('qada_carry')}><input type="number" min={0} className="num" value={profile.qada_carry || 0} onChange={e => setProfile({ qada_carry: Math.max(0, Number(e.target.value)) })} /></Field>
+      <p className="muted small">{t('qada_explain')}</p>
+    </Card>
+    <Card title={t('upcoming_fasts')} icon="🗓️">
+      {up.length ? <ul className="simple">{up.map(u => <li key={u.date}><b>{fmtDate(u.date, lang, { weekday: 'short', day: 'numeric', month: 'short' })}</b> <small className="muted"><HijriBadge date={u.date} /></small>
+        <span>{u.reasons.map(r => <small key={r.key} className={`tag fast-${r.kind}`}>{t('fr_' + r.key)}</small>)}</span></li>)}</ul> : <Empty>—</Empty>}
+      <p className="muted small">{t('fast_weekly_note')}</p>
+    </Card>
+    {ramadanDays.length > 0 && <Card title={`${t('fr_ramadan')} ${toHijri(ramadanDays[0], off)?.y}`} icon="🌙">
+      <div className="ramadan-grid">{ramadanDays.map((d, i) => { const l = logs.find(x => x.log_date === d); return <span key={d} className={`rd ${l?.status || ''} ${d === today ? 'today' : ''}`} title={d}>{i + 1}</span> })}</div>
+      <p className="muted small">{t('ramadan_legend')}</p>
+    </Card>}
+    <Card title={t('fasting_this_month')} icon="📈"><p>{t('n_fast_days', { n: monthDone })}</p></Card>
+  </div>
+}
 // ───────────── Adhkar ─────────────
 function useMushaf(r: Riwaya) {
   const [m, setM] = useState<Mushaf | null>(null)

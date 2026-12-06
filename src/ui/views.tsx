@@ -46,7 +46,7 @@ export function Tracker() {
   const per = useMemo(() => trackerStats(days, items, events, filter), [items, events, days.join(), domain])
   const tot = sumStats(per)
   const max = Math.max(1, ...days.map(d => per[d].planned))
-  const prayerDays = days.map(d => ({ d, done: prayers.filter(p => p.log_date === d && ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(p.prayer_key) && p.status === 'done' && !p.deleted_at).length, excused: prayers.filter(p => p.log_date === d && p.status === 'excused').length }))
+  const prayerDays = days.map(d => ({ d, done: prayers.filter(p => p.log_date === d && ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(p.prayer_key) && p.status === 'done' && !p.deleted_at).length, excused: prayers.filter(p => p.log_date === d && p.prayer_key !== 'fast' && p.status === 'excused').length }))
   const records = (d: string) => per[d].records
   return <div>
     <div className="row wrap"><Chips options={['week', 'month'] as const} value={period} onChange={setPeriod} render={o => t('v_' + o)} />
@@ -71,6 +71,13 @@ export function Tracker() {
       <Card title={t('prayers')} icon="🕌">
         <div className="bars">{prayerDays.map(p => <div key={p.d} className="bar-col" title={`${p.d}: ${p.done}/5`}><i className="b-done" style={{ height: `${(p.done / 5) * 100}%` }} /><small>{Number(p.d.slice(8))}</small></div>)}</div>
         <p className="muted small">{t('prayers_metric')}</p>
+      </Card>
+      <Card title={t('fasting')} icon="🌙">
+        {(() => { const f = prayers.filter(p => p.prayer_key === 'fast' && !p.deleted_at && days.includes(p.log_date)); return <div className="row around">
+          <div className="stat"><b>{f.filter(x => x.status === 'done').length}</b><small>{t('fs_done')}</small></div>
+          <div className="stat"><b>{f.filter(x => x.status === 'excused').length}</b><small>{t('fs_excused')}</small></div>
+          <div className="stat"><b>{f.filter(x => x.status === 'missed').length}</b><small>{t('fs_missed')}</small></div></div> })()}
+        <p className="muted small">{t('fast_metric')}</p>
       </Card>
       <Card title={t('feelings_energy_trend')} icon="🌸">
         <div className="bars">{days.map(d => { const m = moods.find(x => x.log_date === d); return <div key={d} className="bar-col" title={m ? `⚡${m.energy}` : t('unlogged')}><i className="b-energy" style={{ height: `${((m?.energy || 0) / 5) * 100}%` }} /><small>{Number(d.slice(8))}</small></div> })}</div>

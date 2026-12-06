@@ -103,9 +103,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; width: 100%; 
 .d-paths { background: linear-gradient(160deg, var(--card), var(--mauve-soft)); }
 
 /* calendar */
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .cal-wd { text-align: center; font-size: .75rem; color: var(--muted); padding: 4px 0; }
-.cal-d { aspect-ratio: 1 / .9; border: 1px solid var(--line); border-radius: 12px; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 2px; cursor: pointer; min-height: 44px; }
+.cal-d { min-width: 0; aspect-ratio: 1 / .95; border: 1px solid var(--line); border-radius: 12px; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 2px; cursor: pointer; min-height: 44px; }
 .cal-d.today { border-color: var(--mauve); background: var(--mauve-soft); font-weight: 600; }
 .dots { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; min-height: 8px; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mauve); }
@@ -242,3 +242,13 @@ details summary { cursor: pointer; padding: 4px 0; }
 .otp { font-size: 1.6rem; letter-spacing: .5em; text-align: center; font-variant-numeric: tabular-nums; }
 .qr { width: 200px; height: 200px; background: #fff; padding: 8px; border-radius: 12px; align-self: center; }
 .push-box { background: var(--sage-soft); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }
+.hijri { font-size: .78rem; color: var(--mauve); font-weight: 500; }
+.cal-d .hd { display: block; font-size: .6rem; color: var(--muted); line-height: 1; }
+.chip.fast-obligatory, .tag.fast-obligatory { background: var(--sage-soft); border-color: var(--sage); }
+.chip.fast-sunnah, .tag.fast-sunnah { background: var(--mauve-soft); border-color: var(--mauve); }
+.chip.fast-forbidden, .tag.fast-forbidden { background: var(--rose-soft); border-color: var(--rose); }
+.dot.fast-sunnah { background: #cbb8dd; } .dot.fast-forbidden { background: var(--rose); }
+.ramadan-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.rd { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--line); font-size: .75rem; }
+.rd.done { background: var(--sage); color: #fff; } .rd.excused { background: #cbb8dd; } .rd.missed { background: var(--rose); } .rd.today { outline: 2px solid var(--mauve); }
+body { overflow-x: hidden; } .period-nav h2 { min-width: 0; } .hijri { white-space: normal; }

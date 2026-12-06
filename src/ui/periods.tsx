@@ -4,7 +4,8 @@ import { addDays, addMonths, monthDays, monthKey, weekDays, weekKey, weekStart, 
 import { DOMAINS } from '../content/library'
 import { AutoText, Btn, Card, Empty, Ring, fmtDate, keyId, useApp, useRows } from './core'
 import { ItemForm, OccRow } from './items'
-import { PrayerStrip, QuranTodayCard } from './worship'
+import { FastingTodayCard, HijriBadge, PrayerStrip, QuranTodayCard } from './worship'
+import { fastingInfo, toHijri, hijriLabel } from '../lib/hijri'
 import { GratitudeQuick, MoodQuick, WhisperCard } from './hamasat'
 import { HealthQuick } from './health'
 import { MealsDay, MealsWeek } from './home'
@@ -50,7 +51,8 @@ function DomainCards({ period }: { period: { view: 'month' | 'week' | 'day'; dat
 
 // ───────────── MONTH ─────────────
 export function MonthView() {
-  const { t, lang, nav, go, today } = useApp()
+  const { t, lang, nav, go, today, profile } = useApp()
+  const hoff = Number(profile.hijri_offset || 0)
   const mk = monthKey(nav.date)
   const days = monthDays(mk)
   const { items, events } = useAgenda()
@@ -66,7 +68,7 @@ export function MonthView() {
   return <div className="period">
     <div className="period-nav">
       <Btn kind="ghost" onClick={() => go({ date: addMonths(mk + '-01', -1) })} aria-label={t('prev')}>‹</Btn>
-      <h2>{fmtDate(mk + '-01', lang, { month: 'long', year: 'numeric' })}</h2>
+      <h2>{fmtDate(mk + '-01', lang, { month: 'long', year: 'numeric' })}<br /><small className="hijri">{hijriLabel(toHijri(days[0], hoff), lang)} — {hijriLabel(toHijri(days[days.length - 1], hoff), lang)}</small></h2>
       <Btn kind="ghost" onClick={() => go({ date: addMonths(mk + '-01', 1) })} aria-label={t('next')}>›</Btn>
     </div>
     <Card className="cal">
@@ -76,8 +78,8 @@ export function MonthView() {
         {days.map(d => {
           const occ = occByDay[d]; const due = bills.filter(b => b.due_date === d)
           return <button key={d} className={`cal-d ${d === today ? 'today' : ''}`} onClick={() => go({ view: 'day', date: d, domain: undefined })}>
-            <span>{Number(d.slice(8))}</span>
-            <span className="dots">{occ.slice(0, 4).map((o, i) => <i key={i} className={`dot pri-${o.item.priority} st-${o.status}`} />)}{due.length > 0 && <i className="dot bill" />}</span>
+            <span>{Number(d.slice(8))}<small className="hd">{toHijri(d, hoff)?.d}</small></span>
+            <span className="dots">{(() => { const f = fastingInfo(d, hoff); return f.some(r => r.kind === 'forbidden') ? <i className="dot fast-forbidden" /> : f.some(r => r.key !== 'monday' && r.key !== 'thursday' && r.key !== 'muharram' && r.key !== 'shaaban') ? <i className="dot fast-sunnah" /> : null })()}{occ.slice(0, 4).map((o, i) => <i key={i} className={`dot pri-${o.item.priority} st-${o.status}`} />)}{due.length > 0 && <i className="dot bill" />}</span>
           </button>
         })}
       </div>
@@ -110,6 +112,7 @@ export function MonthView() {
 // ───────────── WEEK ─────────────
 export function WeekView() {
   const { t, lang, nav, go, today, profile } = useApp()
+  const hoff = Number(profile.hijri_offset || 0)
   const days = weekDays(nav.date)
   const wk = weekKey(nav.date)
   const { items, events } = useAgenda()
@@ -124,7 +127,7 @@ export function WeekView() {
     <div className="week">
       {days.map(d => {
         const occ = occurrencesOn(d, items, events, today, d === today && profile.auto_carry !== false)
-        return <Card key={d} className={`wday ${d === today ? 'today' : ''}`} title={<span onClick={() => go({ view: 'day', date: d })} className="link">{fmtDate(d, lang, { weekday: 'short', day: 'numeric' })}</span>}
+        return <Card key={d} className={`wday ${d === today ? 'today' : ''}`} title={<span onClick={() => go({ view: 'day', date: d })} className="link">{fmtDate(d, lang, { weekday: 'short', day: 'numeric' })} <small className="hijri">{hijriLabel(toHijri(d, hoff), lang, false)}</small>{fastingInfo(d, hoff).some(r => r.kind !== 'forbidden') && ' 🌙'}</span>}
           action={<Btn kind="ghost" onClick={() => setAdd(d)} aria-label={t('add_item')}>＋</Btn>}>
           {occ.length ? <ul className="occs compact">{occ.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={d} />)}</ul> : <Empty>—</Empty>}
         </Card>
@@ -162,7 +165,7 @@ export function DayView() {
   return <div className="period">
     <div className="period-nav">
       <Btn kind="ghost" onClick={() => go({ date: addDays(d, -1) })}>‹</Btn>
-      <h2>{fmtDate(d, lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}{d === today && <small className="tag">{t('today')}</small>}</h2>
+      <h2>{fmtDate(d, lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}{d === today && <small className="tag">{t('today')}</small>}<br /><HijriBadge date={d} /></h2>
       <Btn kind="ghost" onClick={() => go({ date: addDays(d, 1) })}>›</Btn>
     </div>
     <div className="grid2">
@@ -175,6 +178,7 @@ export function DayView() {
         {untimed.length ? <ul className="occs">{untimed.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={d} />)}</ul> : <Empty>{t('add_first_task')}</Empty>}
       </Card>
       <PrayerStrip date={d} />
+      <FastingTodayCard date={d} />
       <QuranTodayCard date={d} />
       <MealsDay date={d} />
       <HealthQuick date={d} />

@@ -7,6 +7,7 @@ import { PrivacyText } from './privacy'
 import { ShowRecovery } from './vaultgate'
 import { getVaultKey } from './keyref'
 import { MfaSettings } from './security'
+import { LocationCard } from './location'
 import { supabase, getConfig } from '../lib/sb'
 import { disablePush, enablePush, isStandalone, pushSupported } from '../lib/push'
 import { ConflictsPanel } from './views'
@@ -49,6 +50,7 @@ export function Settings() {
       <Field label={t('timezone')}><select value={profile.timezone} onChange={e => setProfile({ timezone: e.target.value })}>{zones.map(z => <option key={z}>{z}</option>)}</select></Field>
       <label className="check"><input type="checkbox" checked={profile.auto_carry !== false} onChange={e => setProfile({ auto_carry: e.target.checked })} />{t('auto_carry_setting')}</label>
     </Card>
+    <LocationCard />
     <Card title={t('sync_status')} icon="☁️">
       <p>{t('sync_' + store.state)} · {t('pending_n', { n: store.pendingCount })}</p>
       {store.lastSyncedAt && <p className="muted small">{t('last_synced')}: {new Date(store.lastSyncedAt).toLocaleString(lang === 'ar' ? 'ar-DZ' : 'fr-FR')}</p>}
