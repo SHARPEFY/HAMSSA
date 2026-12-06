@@ -54,6 +54,7 @@ grant select, insert, update, delete on public.push_subscriptions, public.push_j
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 create table if not exists private.push_config (id int primary key default 1, secret text not null);
+alter table private.push_config enable row level security;  -- no policies: only the owner (security definer functions) can read it
 insert into private.push_config (id, secret) values (1, '__PUSH_SECRET__')
   on conflict (id) do update set secret = excluded.secret;
 
