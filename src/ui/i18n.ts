@@ -184,6 +184,9 @@ export const AR: Dict = {
   w_misbaha: 'المسبحة', misbaha_free: 'تسبيح حر (بدون نص محدد)', misbaha_choose: 'ماذا تسبّحين؟', misbaha_sequences: 'تسلسل', misbaha_items: 'الأذكار والأدعية', seq_after_prayer: 'تسبيح ما بعد الصلاة (33·33·33·1)', seq_before_sleep: 'تسبيح النوم (33·33·34)',
   misbaha_round: 'الدورة:', no_rounds: 'بدون', rounds: 'الدورات', focus_mode: 'وضع التركيز', exit_focus: 'خروج', misbaha_settings: 'إعدادات المسبحة', misbaha_vibrate: 'اهتزاز مع كل تسبيحة', misbaha_sound: 'صوت نقرة خفيف', misbaha_awake: 'إبقاء الشاشة مضاءة أثناء التسبيح',
   misbaha_note: 'الاهتزاز يعمل على أندرويد؛ الآيفون لا يسمح به لتطبيقات الويب. العدّ نفسه المحفوظ في قسم الأذكار، فلا ازدواج.', misbaha_today: 'اليوم', misbaha_total_today: 'تسبيحة اليوم في كل الأذكار',
+  continue_google: 'المتابعة بحساب Google', continue_apple: 'المتابعة بحساب Apple', vault_create_title: 'أنشئي كلمة سر الخزنة', vault_create_text: 'دخلتِ بحساب Google أو Apple. لتبقى يومياتك وصورك مشفّرة لا يقرؤها أحد غيرك، اختاري كلمة سر خاصة بالخزنة. ستُطلب منك فقط عند فتح التطبيق على جهاز جديد.',
+  vault_secret_new: 'كلمة سر الخزنة', vault_secret_confirm: 'أعيدي كتابتها', vault_mismatch: 'الكلمتان غير متطابقتين', vault_secret: 'كلمة مرور الحساب أو كلمة سر الخزنة', vault_unlock_text_any: 'بياناتك مشفّرة. أدخلي كلمة مرور حسابك (إن سجّلتِ بالبريد) أو كلمة سر الخزنة (إن دخلتِ بـ Google/Apple).',
+  vault_wrong_secret: 'غير صحيحة.', use_recovery_key: 'استخدام مفتاح الاسترداد',
   ...wd(['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']),
 }
 
@@ -353,6 +356,9 @@ export const FR: Dict = {
   w_misbaha: 'Chapelet', misbaha_free: 'Tasbih libre (sans texte)', misbaha_choose: 'Que veux-tu réciter ?', misbaha_sequences: 'Séquences', misbaha_items: 'Adhkar et invocations', seq_after_prayer: 'Tasbih après la prière (33·33·33·1)', seq_before_sleep: 'Tasbih du coucher (33·33·34)',
   misbaha_round: 'Tour :', no_rounds: 'Aucun', rounds: 'Tours', focus_mode: 'Mode concentration', exit_focus: 'Quitter', misbaha_settings: 'Réglages du chapelet', misbaha_vibrate: 'Vibration à chaque grain', misbaha_sound: 'Petit son de clic', misbaha_awake: 'Garder l’écran allumé pendant le tasbih',
   misbaha_note: 'La vibration fonctionne sur Android ; l’iPhone ne l’autorise pas aux apps web. Les comptes sont les mêmes que dans Adhkar, sans doublon.', misbaha_today: 'Aujourd’hui', misbaha_total_today: 'tasbih aujourd’hui, tous adhkar confondus',
+  continue_google: 'Continuer avec Google', continue_apple: 'Continuer avec Apple', vault_create_title: 'Crée ton mot de passe de coffre', vault_create_text: 'Tu t’es connectée avec Google ou Apple. Pour que ton journal et tes photos restent chiffrés et lisibles par toi seule, choisis un mot de passe de coffre. Il ne sera demandé que sur un nouvel appareil.',
+  vault_secret_new: 'Mot de passe du coffre', vault_secret_confirm: 'Confirme-le', vault_mismatch: 'Les deux ne correspondent pas', vault_secret: 'Mot de passe du compte ou du coffre', vault_unlock_text_any: 'Tes données sont chiffrées. Saisis le mot de passe de ton compte (inscription par e-mail) ou celui du coffre (Google/Apple).',
+  vault_wrong_secret: 'Incorrect.', use_recovery_key: 'Utiliser la clé de récupération',
   ...wd(['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']),
 }
 

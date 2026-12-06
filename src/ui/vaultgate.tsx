@@ -19,18 +19,20 @@ export function VaultGate({ uid, backend, lang, setKey, testMode, children, onSi
   const [phase, setPhase] = useState<Phase>({ k: 'loading' })
   const finish = async (dek: CryptoKey) => { await cacheKey(uid, dek); setKey(dek); setPhase({ k: 'ready' }) }
 
-  const withPassword = async (pw: string, keys: WrappedKeys | null) => {
+  const withPassword = async (pw: string, keys: WrappedKeys | null, fromForm = false): Promise<boolean> => {
     if (!keys) {
       const c = await createKeys(pw)
       await backend.putKeys(c.keys, true)
-      if (testMode) return finish(c.dek)
+      if (testMode) { await finish(c.dek); return true }
       await cacheKey(uid, c.dek); setKey(c.dek)
       setPhase({ k: 'show-recovery', code: c.recoveryKey, dek: c.dek })
-      return
+      return true
     }
     const dek = await unlockWithPassword(keys, pw)
-    if (dek) return finish(dek)
+    if (dek) { await finish(dek); return true }
+    if (fromForm) return false
     setPhase({ k: 'ask-recovery', keys, pw })
+    return false
   }
 
   useEffect(() => {
@@ -58,7 +60,8 @@ export function VaultGate({ uid, backend, lang, setKey, testMode, children, onSi
     <div className="logo">🔐</div>
     {phase.k === 'loading' && <p>{t('vault_opening')}</p>}
     {phase.k === 'error' && <><p className="warn-box">{phase.msg}</p><Btn onClick={() => location.reload()}>{t('retry')}</Btn><Btn kind="ghost" onClick={onSignOut}>{t('sign_out')}</Btn></>}
-    {phase.k === 'ask-password' && <PasswordForm t={t} onSubmit={pw => withPassword(pw, phase.keys)} onSignOut={onSignOut} />}
+    {phase.k === 'ask-password' && <PasswordForm t={t} creating={!phase.keys} onSubmit={pw => withPassword(pw, phase.keys, true)}
+      onRecover={pw => phase.keys && setPhase({ k: 'ask-recovery', keys: phase.keys, pw })} onSignOut={onSignOut} />}
     {phase.k === 'ask-recovery' && <RecoveryForm t={t} onSubmit={async code => {
       const r = await recoverAndRewrap(phase.keys, code, phase.pw)
       if (!r) return false
@@ -69,12 +72,22 @@ export function VaultGate({ uid, backend, lang, setKey, testMode, children, onSi
   </div></div>
 }
 
-function PasswordForm({ t, onSubmit, onSignOut }: { t: any; onSubmit: (pw: string) => Promise<void>; onSignOut: () => void }) {
-  const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false)
+function PasswordForm({ t, creating, onSubmit, onRecover, onSignOut }: { t: any; creating: boolean; onSubmit: (pw: string) => Promise<boolean>; onRecover: (pw: string) => void; onSignOut: () => void }) {
+  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
+  const ok = creating ? pw.length >= 8 && pw === pw2 : !!pw
+  const submit = async () => {
+    setBusy(true); setErr('')
+    try { const r = await onSubmit(pw); if (!r) setErr(t('vault_wrong_secret')) } finally { setBusy(false) }
+  }
   return <div className="form">
-    <h2>{t('vault_unlock_title')}</h2><p className="muted small">{t('vault_unlock_text')}</p>
-    <Field label={t('password')}><input type="password" autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} /></Field>
-    <Btn kind="primary" disabled={busy || !pw} onClick={async () => { setBusy(true); try { await onSubmit(pw) } finally { setBusy(false) } }}>{busy ? t('vault_opening') : t('vault_unlock')}</Btn>
+    <h2>{t(creating ? 'vault_create_title' : 'vault_unlock_title')}</h2>
+    <p className="muted small">{t(creating ? 'vault_create_text' : 'vault_unlock_text_any')}</p>
+    <Field label={t(creating ? 'vault_secret_new' : 'vault_secret')}><input type="password" autoComplete={creating ? 'new-password' : 'current-password'} value={pw} onChange={e => setPw(e.target.value)} /></Field>
+    {creating && <Field label={t('vault_secret_confirm')}><input type="password" autoComplete="new-password" value={pw2} onChange={e => setPw2(e.target.value)} /></Field>}
+    {creating && pw2 && pw !== pw2 && <p className="warn-box small">{t('vault_mismatch')}</p>}
+    {creating && <p className="muted small">{t('password_rules')}</p>}
+    {err && <p className="warn-box small">{err} <button className="link" onClick={() => onRecover(pw)}>{t('use_recovery_key')}</button></p>}
+    <Btn kind="primary" disabled={busy || !ok} onClick={submit}>{busy ? t('vault_opening') : t(creating ? 'continue' : 'vault_unlock')}</Btn>
     <button className="link small" onClick={onSignOut}>{t('sign_out')}</button>
   </div>
 }

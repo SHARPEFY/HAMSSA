@@ -167,6 +167,7 @@ function AuthScreen({ t, lang, onTest }: { t: (k: string, v?: any) => string; la
       <h1>همسة لذاتي</h1>
       <p className="muted">{t('tagline')}</p>
       <div className="row center"><button className="link" onClick={() => { localStorage.setItem('lang', lang === 'ar' ? 'fr' : 'ar'); location.reload() }}>{lang === 'ar' ? 'Français' : 'العربية'}</button></div>
+      {sb && <OAuthButtons t={t} lang={lang} />}
       {sb ? <div className="form">
         <Field label={t('email')}><input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></Field>
         {mode !== 'reset' && <Field label={t('password')}><input type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={pw} onChange={e => setPw(e.target.value)} /></Field>}
@@ -349,4 +350,27 @@ function usePushSync(ctx: Ctx) {
     }, 4000)
     return () => clearTimeout(h)
   }, [v, profile.push_enabled, today])
+}
+
+/** Google / Apple sign-in through Supabase. Buttons appear only for providers enabled in Supabase. */
+function OAuthButtons({ t, lang }: { t: (k: string) => string; lang: Lang }) {
+  const [enabled, setEnabled] = useState<{ google?: boolean; apple?: boolean }>({})
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    const c = getConfig()
+    fetch(`${c.url}/auth/v1/settings`, { headers: { apikey: c.key } }).then(r => r.json()).then(j => setEnabled(j.external || {})).catch(() => setEnabled({}))
+  }, [])
+  const go = async (provider: 'google' | 'apple') => {
+    setErr('')
+    rememberTypedPassword(null)
+    const { error } = await supabase()!.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + '/', queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined } })
+    if (error) setErr(error.message)
+  }
+  if (!enabled.google && !enabled.apple) return null
+  return <div className="oauth">
+    {enabled.apple && <button className="oauth-btn apple" onClick={() => go('apple')}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.9-1.1-2.9-4.3zM13.9 5.3c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.6 3.1-1.5z"/></svg>{t('continue_apple')}</button>}
+    {enabled.google && <button className="oauth-btn google" onClick={() => go('google')}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>{t('continue_google')}</button>}
+    {err && <p className="warn-box small">{err}</p>}
+    <div className="or"><span>{lang === 'fr' ? 'ou' : 'أو'}</span></div>
+  </div>
 }

@@ -262,3 +262,7 @@ body { overflow-x: hidden; } .period-nav h2 { min-width: 0; } .hijri { white-spa
 .misbaha.focus { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
 .misbaha.focus .misbaha-btn { width: min(80vw, 380px); }
 .small-bars { height: 70px; }
+.oauth { display: flex; flex-direction: column; gap: 8px; }
+.oauth-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-weight: 500; cursor: pointer; }
+.oauth-btn.apple { background: #000; color: #fff; border-color: #000; }
+.or { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; } .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
