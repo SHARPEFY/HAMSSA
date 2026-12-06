@@ -1,0 +1,576 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ADHKAR, DEFAULT_SUNAN, DHIKR_CATEGORIES, FARD, type Dhikr } from '../content/adhkar'
+import { TAJWEED } from '../content/tajweed'
+import { addDays, weekday } from '../lib/dates'
+import { increment, markDone, reopen, setCount, type Counter } from '../lib/dhikr'
+import { computeTimes, CITIES, METHODS, PRAYERS, tzOffset } from '../lib/prayer'
+import {
+  changePace, chunkEnd, describeRange, donePointer, estimateFinish, loadMushaf, planSequence, todayView, UNIT_PRESETS,
+  type Mushaf, type PlanConfig, type Riwaya, type Track, type Unit,
+} from '../lib/quran'
+import type { Row } from '../lib/tables'
+import { AutoText, Btn, Card, Chips, Empty, Field, Modal, fmtDate, keyId, useApp, useRows } from './core'
+
+export const arNum = (n: number) => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+d])
+// ───────────── excuse (cycle) ─────────────
+export function useExcused(date: string) {
+  const { profile } = useApp()
+  const cycle = useRows('cycle_days', r => r.log_date === date)[0]
+  const manual = (profile.excuse_days || []).includes(date)
+  const linked = profile.cycle_worship_link === true && cycle?.flow === 'period'
+  return manual || linked
+}
+
+function usePrayerTimes(date: string) {
+  const { profile } = useApp()
+  const loc = profile.prayer_location as { lat: number; lng: number; tz: string; name: string } | undefined
+  if (!loc) return null
+  const m = METHODS[profile.prayer_method || 'algeria'] || METHODS.algeria
+  return computeTimes(date, loc.lat, loc.lng, tzOffset(loc.tz, date), m, profile.asr_factor || 1)
+}
+
+export function PrayerStrip({ date }: { date: string }) {
+  const { t, store, go, profile } = useApp()
+  const logs = useRows('prayer_logs', r => r.log_date === date)
+  const excused = useExcused(date)
+  const times = usePrayerTimes(date)
+  const status = (k: string) => logs.find(l => l.prayer_key === k)?.status
+  const toggle = (k: string) => {
+    const cur = status(k)
+    const next = cur === 'done' ? null : 'done'
+    const id = keyId('prayer', date, k)
+    if (next) store.save('prayer_logs', { id, log_date: date, prayer_key: k, status: 'done', deleted_at: null })
+    else store.remove('prayer_logs', id)
+  }
+  return <Card title={t('prayers')} icon="🕌" action={<Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'prayers' })}>›</Btn>}>
+    {excused && <p className="info-box">🌙 {t('excuse_active')}</p>}
+    <div className="prayers">
+      {FARD.map(p => {
+        const st = excused ? 'excused' : status(p.key)
+        return <button key={p.key} disabled={excused} className={`prayer ${st || ''}`} onClick={() => toggle(p.key)}>
+          <b>{t('pr_' + p.key)}</b><small>{p.rakaat} {t('rakaat')}</small>{times && <small className="muted">{times[p.key as keyof typeof times]}</small>}
+          <span className="pst">{st === 'done' ? '✓' : st === 'excused' ? '🌙' : ''}</span>
+        </button>
+      })}
+    </div>
+    {!profile.prayer_location && <p className="muted small link" onClick={() => go({ domain: 'worship', sub: 'settings' })}>{t('set_prayer_location')}</p>}
+  </Card>
+}
+
+// ───────────── Worship screen ─────────────
+const TABS = ['prayers', 'quran', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
+export function WorshipScreen() {
+  const { t, nav, go } = useApp()
+  const tab = (nav.sub || 'prayers') as typeof TABS[number]
+  return <div>
+    <Chips options={TABS} value={tab} onChange={v => go({ sub: v, id: undefined }, true)} render={o => t('w_' + o)} />
+    {tab === 'prayers' && <PrayersTab />}
+    {tab === 'quran' && <QuranTab />}
+    {tab === 'adhkar' && <AdhkarTab />}
+    {tab === 'duas' && <PersonalDuas />}
+    {tab === 'sadaqat' && <SadaqatTab />}
+    {tab === 'lessons' && <LessonsTab />}
+    {tab === 'tajweed' && <TajweedTab />}
+    {tab === 'settings' && <WorshipSettings />}
+  </div>
+}
+
+function PrayersTab() {
+  const { t, nav, store, profile, setProfile } = useApp()
+  const date = nav.date
+  const logs = useRows('prayer_logs', r => r.log_date === date)
+  const excused = useExcused(date)
+  const times = usePrayerTimes(date)
+  const sunanCfg: typeof DEFAULT_SUNAN = profile.sunan || DEFAULT_SUNAN
+  const enabled: string[] = profile.sunan_enabled || DEFAULT_SUNAN.map(s => s.key)
+  const set = (k: string, status: string | null) => {
+    const id = keyId('prayer', date, k)
+    if (status) store.save('prayer_logs', { id, log_date: date, prayer_key: k, status, deleted_at: null }); else store.remove('prayer_logs', id)
+  }
+  const st = (k: string) => logs.find(l => l.prayer_key === k)?.status
+  return <div className="grid2">
+    <Card title={`${t('prayers')} — ${fmtDate(date, useApp().lang)}`} icon="🕌">
+      {excused && <p className="info-box">🌙 {t('excuse_active_long')}</p>}
+      {FARD.map(p => <div key={p.key} className="prayer-row">
+        <div><b>{t('pr_' + p.key)}</b> <small>{p.rakaat} {t('rakaat')} {t('fard')}</small> {times && <small className="muted">· {times[p.key as keyof typeof times]}</small>}</div>
+        {excused ? <span className="tag">🌙 {t('excused')}</span> : <div className="row">
+          {(['done', 'late', 'missed'] as const).map(s => <button key={s} className={`sbtn s-${s} ${st(p.key) === s ? 'on' : ''}`} onClick={() => set(p.key, st(p.key) === s ? null : s)}>{t('ps_' + s)}</button>)}
+        </div>}
+      </div>)}
+    </Card>
+    <Card title={t('sunan')} icon="✨">
+      {sunanCfg.filter(s => enabled.includes(s.key)).map(s => <div key={s.key} className="prayer-row">
+        <div><b>{t('sn_' + s.key)}</b> <small>{s.rakaat} {t('rakaat')}</small></div>
+        <button className={`sbtn s-done ${st(s.key) === 'done' ? 'on' : ''}`} onClick={() => set(s.key, st(s.key) === 'done' ? null : 'done')}>✓</button>
+      </div>)}
+      <details className="mt"><summary>{t('customize_sunan')}</summary>
+        {sunanCfg.map(s => <div key={s.key} className="row">
+          <label className="check"><input type="checkbox" checked={enabled.includes(s.key)} onChange={e => setProfile({ sunan_enabled: e.target.checked ? [...enabled, s.key] : enabled.filter(x => x !== s.key) })} />{t('sn_' + s.key)}</label>
+          <input type="number" min={1} max={12} className="num" value={s.rakaat} onChange={e => setProfile({ sunan: sunanCfg.map(x => x.key === s.key ? { ...x, rakaat: Number(e.target.value) } : x) })} />
+        </div>)}
+        <p className="muted small">{t('sunan_note')}</p>
+      </details>
+    </Card>
+    {times && <Card title={t('prayer_times')} icon="⏰">
+      <ul className="simple">{PRAYERS.map(p => <li key={p}><b>{t('pr_' + p)}</b> {times[p]}</li>)}</ul>
+      <p className="muted small">{profile.prayer_location?.name} · {t('method')}: {t('m_' + (profile.prayer_method || 'algeria'))}</p>
+      <p className="muted small">{t('adhan_note')}</p>
+    </Card>}
+  </div>
+}
+
+function WorshipSettings() {
+  const { t, profile, setProfile, toast } = useApp()
+  const geo = () => {
+    if (!navigator.geolocation) return toast(t('geo_unavailable'))
+    navigator.geolocation.getCurrentPosition(p => {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+      setProfile({ prayer_location: { lat: +p.coords.latitude.toFixed(4), lng: +p.coords.longitude.toFixed(4), tz, name: t('my_location') } })
+    }, () => toast(t('geo_denied')))
+  }
+  return <div className="grid2">
+    <Card title={t('prayer_location')} icon="📍">
+      <div className="form">
+        <Btn onClick={geo}>{t('use_my_location')}</Btn>
+        <Field label={t('or_choose_city')}><select value={profile.prayer_location?.name || ''} onChange={e => {
+          const c = CITIES.find(x => x.name === e.target.value); if (c) setProfile({ prayer_location: c, prayer_method: c.method })
+        }}><option value="">—</option>{CITIES.map(c => <option key={c.name}>{c.name}</option>)}</select></Field>
+        <Field label={t('method')}><select value={profile.prayer_method || 'algeria'} onChange={e => setProfile({ prayer_method: e.target.value })}>
+          {Object.keys(METHODS).map(m => <option key={m} value={m}>{t('m_' + m)}</option>)}</select></Field>
+        <Field label={t('asr_method')}><select value={profile.asr_factor || 1} onChange={e => setProfile({ asr_factor: Number(e.target.value) })}>
+          <option value={1}>{t('asr_standard')}</option><option value={2}>{t('asr_hanafi')}</option></select></Field>
+        <p className="muted small">{t('location_privacy')}</p>
+      </div>
+    </Card>
+    <Card title={t('excuse_settings')} icon="🌙">
+      <label className="check"><input type="checkbox" checked={profile.cycle_worship_link === true} onChange={e => setProfile({ cycle_worship_link: e.target.checked })} />{t('link_cycle_worship')}</label>
+      <p className="muted small">{t('excuse_explain')}</p>
+    </Card>
+  </div>
+}
+
+// ───────────── Adhkar ─────────────
+function useMushaf(r: Riwaya) {
+  const [m, setM] = useState<Mushaf | null>(null)
+  const [err, setErr] = useState(false)
+  useEffect(() => { let on = true; loadMushaf(r).then(x => on && setM(x)).catch(() => on && setErr(true)); return () => { on = false } }, [r])
+  return { m, err }
+}
+export function quranText(m: Mushaf | null, q: Dhikr['q']) {
+  if (!m || !q) return '…'
+  const out: string[] = []
+  for (let a = q.a; a <= (q.to || q.a); a++) out.push(m.text(m.index(q.s, a)) + ` ﴿${arNum(a)}﴾`)
+  return out.join(' ')
+}
+
+export function DhikrCard({ dkey, text, target, refText, date, quran }: { dkey: string; text: string; target?: number | null; refText?: string; date: string; quran?: boolean }) {
+  const { t, store } = useApp()
+  const id = keyId('dhikr', dkey, date)
+  const row = useRows('dhikr_counts', r => r.id === id)[0]
+  const c: Counter = { count: row?.count || 0, target: row?.target ?? target ?? null, closed: !!row?.closed }
+  const save = (n: Counter) => store.save('dhikr_counts', { id, dhikr_key: dkey, log_date: date, count: n.count, target: n.target, closed: n.closed })
+  const [edit, setEdit] = useState(false)
+  return <div className={`dhikr ${c.closed ? 'closed' : ''}`}>
+    <p className={quran ? 'quran-text' : 'dhikr-text'}>{text}</p>
+    {refText && <small className="ref">{refText}</small>}
+    <div className="dhikr-bar">
+      <button className="tap" disabled={c.closed} onClick={() => save(increment(c))} aria-label={t('increment')}>
+        <span className="cnt">{c.count}</span>{c.target ? <small>/ {c.target}</small> : null}
+      </button>
+      {!c.closed ? <>
+        <Btn onClick={() => save(markDone(c))}>{t('done')}</Btn>
+        <Btn kind="ghost" onClick={() => setEdit(true)}>✎</Btn>
+      </> : <Btn kind="ghost" onClick={() => save(reopen(c))}>{t('reopen_correct')}</Btn>}
+    </div>
+    {edit && <Modal title={t('edit_count')} onClose={() => setEdit(false)}>
+      <CountEditor c={c} onSave={n => { save(n); setEdit(false) }} />
+    </Modal>}
+  </div>
+}
+function CountEditor({ c, onSave }: { c: Counter; onSave: (c: Counter) => void }) {
+  const { t } = useApp()
+  const [n, setN] = useState(c.count); const [tg, setTg] = useState<number | ''>(c.target ?? '')
+  return <div className="form">
+    <Field label={t('count')}><input type="number" min={0} value={n} onChange={e => setN(Number(e.target.value))} /></Field>
+    <Field label={t('target_optional')}><input type="number" min={1} value={tg} onChange={e => setTg(e.target.value ? Number(e.target.value) : '')} /></Field>
+    <Btn kind="primary" onClick={() => onSave(setCount({ ...c, target: tg || null }, n))}>{t('save')}</Btn>
+  </div>
+}
+
+function AdhkarTab() {
+  const { t, nav, go } = useApp()
+  const cat = nav.id || 'morning'
+  const { m } = useMushaf('hafs')
+  const custom = useRows('dhikr_items')
+  const list = cat === 'personal' ? [] : ADHKAR.filter(d => d.cat === cat)
+  return <div>
+    <Chips options={DHIKR_CATEGORIES} value={cat as any} onChange={v => go({ id: v }, true)} render={o => t('dc_' + o)} />
+    <div className="dhikr-list">
+      {list.map(d => <DhikrCard key={d.id} dkey={'builtin:' + d.id} date={nav.date} quran={!!d.q} text={d.q ? quranText(m, d.q) : d.text!} target={d.target} refText={d.ref} />)}
+      {cat === 'personal' && <>{custom.length ? custom.map(d => <DhikrCard key={d.id} dkey={'custom:' + d.id} date={nav.date} text={d.text_ar} target={d.target} />) : <Empty>{t('add_personal_dhikr')}</Empty>}<AddDhikr /></>}
+    </div>
+    {list.some(d => d.q) && <p className="muted small">{t('quran_text_source')}</p>}
+  </div>
+}
+function AddDhikr({ category = 'personal' }: { category?: string }) {
+  const { t, store } = useApp()
+  const [txt, setTxt] = useState(''); const [tg, setTg] = useState('')
+  return <Card title={t('add_dhikr')} icon="＋">
+    <div className="form">
+      <textarea rows={2} value={txt} onChange={e => setTxt(e.target.value)} placeholder={t('dhikr_text')} />
+      <input type="number" min={1} value={tg} onChange={e => setTg(e.target.value)} placeholder={t('target_optional')} />
+      <Btn kind="primary" onClick={() => { if (!txt.trim()) return; store.save('dhikr_items', { category, text_ar: txt.trim(), target: tg ? Number(tg) : null }); setTxt(''); setTg('') }}>{t('add')}</Btn>
+    </div>
+  </Card>
+}
+function PersonalDuas() {
+  const { t, nav } = useApp()
+  const duas = useRows('dhikr_items', r => r.category === 'dua')
+  return <div className="dhikr-list">
+    {duas.length ? duas.map(d => <DhikrCard key={d.id} dkey={'custom:' + d.id} date={nav.date} text={d.text_ar} target={d.target} />) : <Empty>{t('add_personal_dua')}</Empty>}
+    <AddDhikr category="dua" />
+  </div>
+}
+function SadaqatTab() {
+  const { t, store, nav, lang } = useApp()
+  const rows = useRows('sadaqat').sort((a, b) => b.log_date.localeCompare(a.log_date))
+  const [note, setNote] = useState('')
+  return <Card title={t('w_sadaqat')} icon="🤲">
+    <div className="row"><input value={note} onChange={e => setNote(e.target.value)} placeholder={t('sadaqa_note')} /><Btn kind="primary" onClick={() => { store.save('sadaqat', { log_date: nav.date, note }); setNote('') }}>{t('add')}</Btn></div>
+    <p className="muted small">{t('sadaqa_private')}</p>
+    <ul className="simple">{rows.map(r => <li key={r.id}>{fmtDate(r.log_date, lang, { day: 'numeric', month: 'short' })} — {r.note || '🤲'}</li>)}</ul>
+  </Card>
+}
+function LessonsTab() {
+  const { t, store, nav } = useApp()
+  const rows = useRows('items', r => r.domain === 'worship' && r.kind === 'study')
+  const [title, setTitle] = useState('')
+  return <Card title={t('w_lessons')} icon="📖">
+    <div className="row"><input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('lesson_title')} /><Btn kind="primary" onClick={() => { if (!title) return; store.save('items', { kind: 'study', domain: 'worship', title, current_date_: nav.date, original_date: nav.date }); setTitle('') }}>{t('add')}</Btn></div>
+    <ul className="simple">{rows.map(r => <li key={r.id}>{r.status === 'done' ? '✓' : '○'} {r.title} <small className="muted">{r.current_date_}</small></li>)}</ul>
+  </Card>
+}
+function TajweedTab() {
+  const { lang } = useApp()
+  return <div className="grid2">{TAJWEED.map(s => <Card key={s.id} title={s.title[lang]} icon="🎙️">
+    {s.items.map((it, i) => <details key={i}><summary><b>{it.t[lang]}</b></summary><p>{it.b[lang]}</p></details>)}
+  </Card>)}</div>
+}
+
+// ───────────── Quran ─────────────
+const TRACKS: Track[] = ['wird', 'hifz', 'review', 'tadabbur']
+
+function planCfg(p: Row): PlanConfig { return { direction: p.direction, range: p.range, practice_days: p.practice_days, start_date: p.start_date, segments: p.segments } }
+
+function QuranTab() {
+  const { t, nav, go } = useApp()
+  if (nav.id?.startsWith('plan:')) return <PlanScreen planId={nav.id.slice(5)} />
+  if (nav.id?.startsWith('read:')) return <Reader riwaya={nav.id.slice(5) as Riwaya} scope={'free:' + nav.id.slice(5)} />
+  if (nav.id?.startsWith('track:')) return <TrackScreen track={nav.id.slice(6) as Track} />
+  return <div className="grid2">
+    {TRACKS.map(tr => <TrackCard key={tr} track={tr} />)}
+    <Card title={t('free_reading')} icon="📖">
+      <div className="row"><Btn onClick={() => go({ id: 'read:hafs' })}>{t('riwaya_hafs')}</Btn><Btn onClick={() => go({ id: 'read:warsh' })}>{t('riwaya_warsh')}</Btn></div>
+    </Card>
+  </div>
+}
+function TrackCard({ track }: { track: Track }) {
+  const { t, go } = useApp()
+  const plans = useRows('quran_plans', p => p.track === track && p.status !== 'archived')
+  return <Card title={t('tr_' + track)} icon={{ wird: '📗', hifz: '🧠', review: '🔄', tadabbur: '💭' }[track]} onClick={() => go({ id: 'track:' + track })}>
+    <p className="muted">{plans.length ? t('n_plans', { n: plans.length }) : t('no_plans_yet')}</p>
+  </Card>
+}
+function TrackScreen({ track }: { track: Track }) {
+  const { t, go, nav } = useApp()
+  const plans = useRows('quran_plans', p => p.track === track)
+  const [add, setAdd] = useState(false)
+  return <div>
+    <Btn kind="ghost" onClick={() => go({ id: undefined })}>‹ {t('w_quran')}</Btn>
+    <h2>{t('tr_' + track)}</h2>
+    <div className="grid2">
+      {plans.map(p => <PlanSummary key={p.id} plan={p} date={nav.date} />)}
+      <Card className="add-card" onClick={() => setAdd(true)}><p>＋ {t('add_plan')}</p></Card>
+    </div>
+    {add && <PlanForm track={track} onClose={() => setAdd(false)} />}
+  </div>
+}
+
+function usePlanState(plan: Row | undefined, date: string) {
+  const { m } = useMushaf((plan?.riwaya || 'hafs') as Riwaya)
+  const progress = useRows('quran_progress', r => r.plan_id === plan?.id, [plan?.id])
+  return useMemo(() => {
+    if (!m || !plan) return null
+    const seq = planSequence(m, plan as any)
+    const cfg = planCfg(plan)
+    const tv = todayView(m, seq, cfg, progress, date)
+    return { m, seq, cfg, tv, progress }
+  }, [m, plan, progress, date])
+}
+
+function PlanSummary({ plan, date }: { plan: Row; date: string }) {
+  const { t, go } = useApp()
+  const s = usePlanState(plan, date)
+  return <Card title={plan.title} icon={plan.riwaya === 'warsh' ? '🟢' : '🔵'} onClick={() => go({ id: 'plan:' + plan.id })}>
+    <small className="tag">{t('riwaya_' + plan.riwaya)}</small>
+    {s ? <PlanNumbers s={s} /> : <p className="muted">…</p>}
+  </Card>
+}
+function rangeText(t: any, m: Mushaf, seq: number[], a: number, b: number) {
+  const r = describeRange(m, seq, a, b)
+  if (!r) return '—'
+  return `${m.surah(r.from.surah).name_ar} ${r.from.ayah} ← ${m.surah(r.to.surah).name_ar} ${r.to.ayah} · ${r.ayahs} ${t('ayahs')} · ${t('page')} ${r.pageFrom}${r.pageTo !== r.pageFrom ? '–' + r.pageTo : ''}`
+}
+function PlanNumbers({ s }: { s: NonNullable<ReturnType<typeof usePlanState>> }) {
+  const { t } = useApp()
+  const { m, seq, tv } = s
+  const pct = seq.length ? tv.pointer / seq.length : 0
+  return <div className="plan-nums">
+    <div className="bar"><i style={{ width: `${pct * 100}%` }} /></div>
+    <small>{Math.round(pct * 100)}% · {tv.pointer}/{seq.length} {t('ayahs')}</small>
+    {tv.finished ? <p>🎉 {t('plan_finished')}</p> : <>
+      <p><b>{t('required_today')}:</b> {tv.isPracticeDay ? rangeText(t, m, seq, tv.requiredFrom, tv.requiredTo) : t('not_practice_day')}</p>
+      <p><b>{t('done_today')}:</b> {tv.doneToday} · <b>{t('remaining')}:</b> {tv.remaining}{tv.overdue > 0 && <> · <span className="warn">{t('overdue')}: {tv.overdue}</span></>}</p>
+      {seq[tv.pointer] !== undefined && <p className="muted small">{t('last_position')}: {m.surah(m.keyOf(seq[Math.max(0, tv.pointer - 1)]).surah).name_ar} {m.keyOf(seq[Math.max(0, tv.pointer - 1)]).ayah}</p>}
+    </>}
+  </div>
+}
+
+export function QuranTodayCard({ date, weekDays }: { date: string; weekDays?: string[] }) {
+  const { t, go } = useApp()
+  const plans = useRows('quran_plans', p => p.status === 'active')
+  return <Card title={weekDays ? t('quran_week') : t('quran_today')} icon="📗" action={<Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'quran' })}>›</Btn>}>
+    {plans.length ? plans.map(p => <MiniPlan key={p.id} plan={p} date={date} week={weekDays} />) : <Empty>{t('add_quran_plan_hint')}</Empty>}
+  </Card>
+}
+function MiniPlan({ plan, date, week }: { plan: Row; date: string; week?: string[] }) {
+  const { t, go } = useApp()
+  const s = usePlanState(plan, date)
+  if (!s) return <p className="muted">…</p>
+  if (week) {
+    return <div className="mini-plan" onClick={() => go({ domain: 'worship', sub: 'quran', id: 'plan:' + plan.id })}>
+      <b>{plan.title}</b> <small className="muted">({t('tr_' + plan.track)})</small>
+      <ul className="simple small">{week.map(d => { const tv = todayView(s.m, s.seq, s.cfg, s.progress, d); return tv.isPracticeDay ? <li key={d}>{fmtDate(d, useApp().lang, { weekday: 'short' })}: {rangeText(t, s.m, s.seq, tv.requiredFrom, tv.requiredTo)}</li> : null })}</ul>
+    </div>
+  }
+  return <div className="mini-plan" onClick={() => go({ domain: 'worship', sub: 'quran', id: 'plan:' + plan.id })}>
+    <b>{plan.title}</b> <small className="muted">· {t('tr_' + plan.track)} · {t('riwaya_' + plan.riwaya)}</small>
+    <PlanNumbers s={s} />
+    {s.tv.remaining > 0 && <Btn kind="primary">{t('continue')}</Btn>}
+  </div>
+}
+
+function PlanForm({ track, onClose, plan }: { track: Track; onClose: () => void; plan?: Row }) {
+  const { t, store, today, go } = useApp()
+  const [riwaya, setRiwaya] = useState<Riwaya>(plan?.riwaya || 'hafs')
+  const { m } = useMushaf(riwaya)
+  const [title, setTitle] = useState(plan?.title || t('tr_' + track))
+  const [direction, setDirection] = useState(plan?.direction || (track === 'hifz' ? 'backward_surahs' : 'forward'))
+  const [mode, setMode] = useState<'pace' | 'target'>('pace')
+  const [unitKey, setUnitKey] = useState('page1')
+  const [customType, setCustomType] = useState<'ayah' | 'page'>('ayah')
+  const [customN, setCustomN] = useState(3)
+  const [target, setTarget] = useState(addDays(today, 90))
+  const [days, setDays] = useState<string[]>(['0', '1', '2', '3', '4', '5', '6'])
+  const [start, setStart] = useState(today)
+  const [rFrom, setRFrom] = useState({ surah: 1, ayah: 1 }); const [rTo, setRTo] = useState({ surah: 114, ayah: 6 })
+  const unit: Unit = unitKey === 'custom' ? { type: customType, n: customN } : UNIT_PRESETS[unitKey]
+  const preview = useMemo(() => {
+    if (!m) return null
+    const range = direction === 'custom' ? { from: rFrom, to: rTo } : undefined
+    try {
+      const seq = planSequence(m, { direction: direction === 'custom' ? 'forward' : direction, range })
+      const cfg: PlanConfig = { direction, range, practice_days: days.map(Number), start_date: start, segments: [{ from_date: start, base_index: 0, ...(mode === 'pace' ? { unit } : { target_date: target }) }] }
+      const first = chunkEnd(m, seq, 0, mode === 'pace' ? unit : { type: 'ayah', n: 1 })
+      return { seq, cfg, first, finish: estimateFinish(m, seq, cfg, start) }
+    } catch { return null }
+  }, [m, direction, rFrom, rTo, days, start, mode, unitKey, customType, customN, target])
+  const save = async () => {
+    if (!preview) return
+    const row = await store.save('quran_plans', { riwaya, track, title, status: 'active', ...preview.cfg, direction: preview.cfg.direction === 'custom' ? 'forward' : preview.cfg.direction, range: preview.cfg.range })
+    onClose(); go({ id: 'plan:' + row.id })
+  }
+  return <Modal title={t('add_plan') + ' — ' + t('tr_' + track)} onClose={onClose}>
+    <div className="form">
+      <Field label={t('title')}><input value={title} onChange={e => setTitle(e.target.value)} /></Field>
+      <Field label={t('riwaya')}><Chips options={['hafs', 'warsh'] as const} value={riwaya} onChange={setRiwaya} render={o => t('riwaya_' + o)} /></Field>
+      <Field label={t('direction')}><Chips options={['forward', 'backward_surahs', 'custom'] as const} value={direction} onChange={setDirection} render={o => t('dir_' + o)} /></Field>
+      {direction === 'backward_surahs' && <p className="muted small">{t('backward_explain')}</p>}
+      {direction === 'custom' && m && <div className="row">
+        <AyahPicker m={m} v={rFrom} onChange={setRFrom} label={t('from')} />
+        <AyahPicker m={m} v={rTo} onChange={setRTo} label={t('to')} />
+      </div>}
+      <Field label={t('pace_mode')}><Chips options={['pace', 'target'] as const} value={mode} onChange={setMode} render={o => t('pm_' + o)} /></Field>
+      {mode === 'pace' ? <>
+        <Chips options={[...Object.keys(UNIT_PRESETS), 'custom'] as any} value={unitKey as any} onChange={setUnitKey} render={(o: string) => t('u_' + o)} />
+        {unitKey === 'custom' && <div className="row"><input type="number" min={1} value={customN} onChange={e => setCustomN(Number(e.target.value))} className="num" />
+          <select value={customType} onChange={e => setCustomType(e.target.value as any)}><option value="ayah">{t('ayahs')}</option><option value="page">{t('pages')}</option></select></div>}
+        {riwaya === 'warsh' && unitKey === 'quarter' && <p className="muted small">{t('warsh_quarter_note')}</p>}
+      </> : <Field label={t('target_date')}><input type="date" value={target} onChange={e => setTarget(e.target.value)} /></Field>}
+      <Field label={t('practice_days')}><Chips multi options={['6', '0', '1', '2', '3', '4', '5'] as const} value={days as any} onChange={setDays} render={o => t('wd_' + o)} /></Field>
+      <Field label={t('start_date')}><input type="date" value={start} onChange={e => setStart(e.target.value)} /></Field>
+      {preview && m && <div className="info-box">
+        <p><b>{t('first_session')}:</b> {rangeText(t, m, preview.seq, 0, preview.first)}</p>
+        <p><b>{t('expected_finish')}:</b> {preview.finish || '—'} · {preview.seq.length} {t('ayahs')}</p>
+      </div>}
+      <div className="row end"><Btn onClick={onClose}>{t('cancel')}</Btn><Btn kind="primary" onClick={save} disabled={!preview}>{t('save')}</Btn></div>
+    </div>
+  </Modal>
+}
+function AyahPicker({ m, v, onChange, label }: { m: Mushaf; v: { surah: number; ayah: number }; onChange: (v: { surah: number; ayah: number }) => void; label: string }) {
+  return <Field label={label}><div className="row">
+    <select value={v.surah} onChange={e => onChange({ surah: Number(e.target.value), ayah: 1 })}>{m.d.surahs.map(s => <option key={s.number} value={s.number}>{s.number}. {s.name_ar}</option>)}</select>
+    <input type="number" className="num" min={1} max={m.surah(v.surah).ayah_count} value={v.ayah} onChange={e => onChange({ ...v, ayah: Math.min(m.surah(v.surah).ayah_count, Math.max(1, Number(e.target.value))) })} />
+  </div></Field>
+}
+
+function PlanScreen({ planId }: { planId: string }) {
+  const { t, store, nav, go, today, lang } = useApp()
+  const plan = useRows('quran_plans', p => p.id === planId)[0]
+  const s = usePlanState(plan, nav.date > today ? today : nav.date)
+  const [settings, setSettings] = useState(false)
+  if (!plan) return <Empty>…</Empty>
+  return <div>
+    <div className="row between">
+      <Btn kind="ghost" onClick={() => go({ id: 'track:' + plan.track })}>‹ {t('tr_' + plan.track)}</Btn>
+      <Btn kind="ghost" onClick={() => setSettings(true)} aria-label={t('plan_settings')}>⚙️</Btn>
+    </div>
+    <h2>{plan.title} <small className="tag">{t('riwaya_' + plan.riwaya)}</small></h2>
+    {s && <Card><PlanNumbers s={s} /></Card>}
+    {s && <Reader riwaya={plan.riwaya} scope={'plan:' + plan.id} plan={plan} planState={s} />}
+    {s && <Card title={t('history')} icon="🗂️">
+      <ul className="simple small">{[...s.progress].sort((a, b) => b.log_date.localeCompare(a.log_date)).slice(0, 30).map(p => <li key={p.id}>{fmtDate(p.log_date, lang, { day: 'numeric', month: 'short' })}: {rangeText(t, s.m, s.seq, p.from_index, p.to_index)}</li>)}</ul>
+    </Card>}
+    {settings && s && <PaceDialog plan={plan} s={s} onClose={() => setSettings(false)} onArchive={() => { store.save('quran_plans', { id: plan.id, status: plan.status === 'archived' ? 'active' : 'archived' }); setSettings(false) }} />}
+  </div>
+}
+function PaceDialog({ plan, s, onClose, onArchive }: { plan: Row; s: any; onClose: () => void; onArchive: () => void }) {
+  const { t, store, today } = useApp()
+  const [unitKey, setUnitKey] = useState('page1'); const [mode, setMode] = useState<'pace' | 'target'>('pace'); const [target, setTarget] = useState(addDays(today, 60))
+  const [days, setDays] = useState<string[]>((plan.practice_days || []).map(String))
+  const next = mode === 'pace' ? { unit: UNIT_PRESETS[unitKey] } : { target_date: target }
+  const cfg0 = { ...s.cfg, practice_days: days.map(Number) }
+  const { config, preview } = changePace(s.m, s.seq, cfg0, s.progress, today, next)
+  return <Modal title={t('plan_settings')} onClose={onClose}>
+    <div className="form">
+      <Field label={t('title')}><input defaultValue={plan.title} onBlur={e => store.save('quran_plans', { id: plan.id, title: e.target.value })} /></Field>
+      <Field label={t('pace_mode')}><Chips options={['pace', 'target'] as const} value={mode} onChange={setMode} render={o => t('pm_' + o)} /></Field>
+      {mode === 'pace' ? <Chips options={Object.keys(UNIT_PRESETS) as any} value={unitKey as any} onChange={setUnitKey} render={(o: string) => t('u_' + o)} />
+        : <input type="date" value={target} onChange={e => setTarget(e.target.value)} />}
+      <Field label={t('practice_days')}><Chips multi options={['6', '0', '1', '2', '3', '4', '5'] as const} value={days as any} onChange={setDays} render={o => t('wd_' + o)} /></Field>
+      <div className="info-box"><p>{t('pace_preview', { done: donePointer(s.progress), finish: preview || '—' })}</p><p className="small">{t('pace_keeps_history')}</p></div>
+      <div className="row end">
+        <Btn kind="ghost" onClick={onArchive}>{plan.status === 'archived' ? t('unarchive') : t('archive')}</Btn>
+        <Btn kind="primary" onClick={() => { store.save('quran_plans', { id: plan.id, segments: config.segments, practice_days: config.practice_days }); onClose() }}>{t('apply')}</Btn>
+      </div>
+    </div>
+  </Modal>
+}
+
+/** Mushaf reader: page navigation by surah/ayah/page/juz/hizb/quarter, font size, night mode, auto-saved position. */
+function Reader({ riwaya, scope, plan, planState }: { riwaya: Riwaya; scope: string; plan?: Row; planState?: any }) {
+  const { t, store, nav } = useApp()
+  const { m, err } = useMushaf(riwaya)
+  const posId = keyId('qpos', scope)
+  const pos = useRows('quran_positions', r => r.id === posId)[0]
+  const [page, setPage] = useState<number | null>(null)
+  const [size, setSize] = useState<number>(() => Number(localStorage.getItem('q_size') || 26))
+  const [night, setNight] = useState(() => localStorage.getItem('q_night') === '1')
+  const [sel, setSel] = useState<number | null>(null)
+  const [jump, setJump] = useState(false)
+  const restored = useRef(false)
+  useEffect(() => {
+    if (!m || restored.current) return
+    if (pos) { setPage(pos.page); restored.current = true; return }
+    if (plan && planState) { const i = planState.seq[Math.min(planState.tv.pointer, planState.seq.length - 1)]; setPage(m.pageOfAyah[i]); restored.current = true; return }
+    setPage(1); restored.current = true
+  }, [m, pos, plan, planState])
+  const savePos = (p: number, ayahIdx?: number) => {
+    if (!m) return
+    const i = ayahIdx ?? m.firstAyahOfPage(p)
+    const k = m.keyOf(i)
+    store.save('quran_positions', { id: posId, scope_key: scope, riwaya, surah: k.surah, ayah: k.ayah, page: p })
+  }
+  const goPage = (p: number) => { if (!m) return; const q = Math.max(1, Math.min(m.pageCount, p)); setPage(q); savePos(q) }
+  useEffect(() => { localStorage.setItem('q_size', String(size)) }, [size])
+  useEffect(() => { localStorage.setItem('q_night', night ? '1' : '0') }, [night])
+  if (err) return <p className="warn-box">{t('quran_load_error')}</p>
+  if (!m || page === null) return <p className="muted">{t('loading_mushaf')}</p>
+  const ayahs = m.ayahsOnPage(page)
+  const inPlan = planState ? new Set<number>(planState.seq) : null
+  const required = planState ? new Set<number>(planState.seq.slice(planState.tv.requiredFrom, planState.tv.requiredTo)) : null
+  const doneSet = planState ? new Set<number>(planState.seq.slice(0, planState.tv.pointer)) : null
+  const fontFamily = riwaya === 'warsh' ? 'KFGQPC Warsh' : 'KFGQPC Hafs'
+  const completeUntil = (i: number) => {
+    if (!planState || !plan) return
+    const at = planState.seq.indexOf(i)
+    const ptr = planState.tv.pointer
+    if (at < ptr) return alert(t('already_completed'))
+    store.save('quran_progress', { plan_id: plan.id, log_date: nav.date, from_index: ptr, to_index: at + 1 })
+    savePos(page, i); setSel(null)
+  }
+  return <div className={`reader ${night ? 'night' : ''}`}>
+    <div className="reader-bar">
+      <Btn kind="ghost" onClick={() => goPage(page + 1)} aria-label={t('next_page')}>›</Btn>
+      <button className="link" onClick={() => setJump(true)}>{t('page')} {page} · {t('juz')} {m.juzOfAyah[ayahs[0]]} · {m.surah(m.surahOfAyah[ayahs[0]]).name_ar}</button>
+      <Btn kind="ghost" onClick={() => goPage(page - 1)} aria-label={t('prev_page')}>‹</Btn>
+      <span className="spacer" />
+      <Btn kind="ghost" onClick={() => setSize(s => Math.max(16, s - 2))}>A−</Btn>
+      <Btn kind="ghost" onClick={() => setSize(s => Math.min(48, s + 2))}>A+</Btn>
+      <Btn kind="ghost" onClick={() => setNight(n => !n)} aria-label={t('night_mode')}>{night ? '☀️' : '🌙'}</Btn>
+    </div>
+    <div className="mushaf" style={{ fontSize: size, fontFamily }} dir="rtl" lang="ar">
+      {ayahs.map(i => {
+        const k = m.keyOf(i); const s = m.surah(k.surah)
+        const head = s.first_ayah === i
+        const basm = m.basmalahBefore(i)
+        return <span key={i}>
+          {head && <span className="surah-head">سُورَةُ {s.name_ar}</span>}
+          {head && basm && <span className="basmala">{basm}</span>}
+          <span className={`ayah ${required?.has(i) ? 'req' : ''} ${doneSet?.has(i) ? 'done' : ''} ${inPlan && !inPlan.has(i) ? 'out' : ''} ${pos && pos.surah === k.surah && pos.ayah === k.ayah ? 'bookmark' : ''} ${sel === i ? 'sel' : ''}`}
+            onClick={() => setSel(sel === i ? null : i)}>{m.text(i)} <span className="ayah-no">﴿{arNum(k.ayah)}﴾</span> </span>
+        </span>
+      })}
+    </div>
+    {sel !== null && <div className="ayah-menu">
+      <b>{m.surah(m.keyOf(sel).surah).name_ar} {m.keyOf(sel).ayah}</b>
+      <Btn onClick={() => { savePos(page, sel); setSel(null) }}>🔖 {t('stopped_here')}</Btn>
+      {planState && inPlan?.has(sel) && <Btn kind="primary" onClick={() => completeUntil(sel)}>✓ {t('completed_until_here')}</Btn>}
+      <TadabburBtn riwaya={riwaya} idx={sel} m={m} />
+    </div>}
+    <div className="row between"><Btn onClick={() => goPage(page + 1)}>› {t('next_page')}</Btn><small className="muted">{t('position_autosaved')}{store.isPending('quran_positions', posId) ? ' ⏳' : ' ✓'}</small><Btn onClick={() => goPage(page - 1)}>{t('prev_page')} ‹</Btn></div>
+    {jump && <JumpDialog m={m} onClose={() => setJump(false)} onGo={p => { goPage(p); setJump(false) }} />}
+  </div>
+}
+function TadabburBtn({ riwaya, idx, m }: { riwaya: Riwaya; idx: number; m: Mushaf }) {
+  const { t, store } = useApp()
+  const k = m.keyOf(idx)
+  const notes = useRows('tadabbur_notes', r => r.riwaya === riwaya && r.surah === k.surah && r.ayah === k.ayah, [idx])
+  const [open, setOpen] = useState(false)
+  const id = notes[0]?.id || keyId('tadabbur', riwaya, String(k.surah), String(k.ayah))
+  return <>
+    <Btn onClick={() => setOpen(true)}>💭 {t('tadabbur_note')}{notes.length ? ' •' : ''}</Btn>
+    {open && <Modal title={`💭 ${m.surah(k.surah).name_ar} ${k.ayah}`} onClose={() => setOpen(false)}>
+      <p className="quran-text">{m.text(idx)}</p>
+      <AutoText rows={6} value={notes[0]?.body || ''} onSave={v => store.save('tadabbur_notes', { id, riwaya, surah: k.surah, ayah: k.ayah, body: v })} placeholder={t('tadabbur_placeholder')} />
+    </Modal>}
+  </>
+}
+function JumpDialog({ m, onClose, onGo }: { m: Mushaf; onClose: () => void; onGo: (p: number) => void }) {
+  const { t } = useApp()
+  const [s, setS] = useState(1); const [a, setA] = useState(1); const [p, setP] = useState(1)
+  const [j, setJ] = useState(1); const [h, setH] = useState(1); const [q, setQ] = useState(1)
+  return <Modal title={t('go_to')} onClose={onClose}>
+    <div className="form">
+      <div className="row"><select value={s} onChange={e => { setS(Number(e.target.value)); setA(1) }}>{m.d.surahs.map(x => <option key={x.number} value={x.number}>{x.number}. {x.name_ar}</option>)}</select>
+        <input type="number" className="num" min={1} max={m.surah(s).ayah_count} value={a} onChange={e => setA(Number(e.target.value))} />
+        <Btn onClick={() => onGo(m.pageOfAyah[m.index(s, Math.min(a, m.surah(s).ayah_count))])}>{t('surah_ayah')}</Btn></div>
+      <div className="row"><input type="number" className="num" min={1} max={m.pageCount} value={p} onChange={e => setP(Number(e.target.value))} /><Btn onClick={() => onGo(p)}>{t('page')}</Btn></div>
+      <div className="row"><input type="number" className="num" min={1} max={30} value={j} onChange={e => setJ(Number(e.target.value))} /><Btn onClick={() => onGo(m.pageOfAyah[m.firstAyahOf('juz', j)])}>{t('juz')}</Btn></div>
+      <div className="row"><input type="number" className="num" min={1} max={60} value={h} onChange={e => setH(Number(e.target.value))} /><Btn onClick={() => onGo(m.pageOfAyah[m.firstAyahOf('hizb', h)])}>{t('hizb')}</Btn></div>
+      <div className="row"><input type="number" className="num" min={1} max={240} value={q} onChange={e => setQ(Number(e.target.value))} /><Btn onClick={() => onGo(m.pageOfAyah[m.firstAyahOf('quarter', q)])}>{t('quarter')}</Btn></div>
+      <details><summary>{t('surah_index')}</summary><ul className="surah-index">{m.d.surahs.map(x => <li key={x.number} onClick={() => onGo(m.pageOfAyah[x.first_ayah])}><span>{x.number}</span> {x.name_ar} <small className="muted">{x.ayah_count} · {t('page')} {m.pageOfAyah[x.first_ayah]}</small></li>)}</ul></details>
+    </div>
+  </Modal>
+}
+export { weekday }

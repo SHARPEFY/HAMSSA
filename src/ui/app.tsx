@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { LocalTestBackend, SupabaseBackend } from '../lib/backend'
+import { Store } from '../lib/store'
+import { occurrencesOn } from '../lib/agenda'
+import { nowTimeIn, toMin, todayIn } from '../lib/dates'
+import { DOMAINS } from '../content/library'
+import { AppCtx, Btn, Field, keyId, makeT, useStoreVersion, type Ctx, type Nav } from './core'
+import type { Lang } from './i18n'
+import { DayView, MonthView, WeekView } from './periods'
+import { WorshipScreen } from './worship'
+import { HamasatScreen } from './hamasat'
+import { HealthScreen } from './health'
+import { HomeScreen } from './home'
+import { FamilyScreen } from './family'
+import { BudgetScreen } from './budget'
+import { GenericDomain, PathsScreen } from './paths'
+import { AgendaAll, CaptureButton, Inbox, Tracker, Trash } from './views'
+import { Settings } from './settings'
+
+// ───────────── config ─────────────
+function getConfig() {
+  const env = (import.meta as any).env || {}
+  const url = env.VITE_SUPABASE_URL || localStorage.getItem('sb_url') || ''
+  const key = env.VITE_SUPABASE_ANON_KEY || localStorage.getItem('sb_key') || ''
+  return { url, key, fromEnv: !!env.VITE_SUPABASE_URL }
+}
+let sbClient: SupabaseClient | null = null
+function supabase() {
+  const c = getConfig(); if (!c.url || !c.key) return null
+  return (sbClient ??= createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true } }))
+}
+
+// ───────────── routing (hash) ─────────────
+function parseHash(today: string): Nav {
+  const p = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
+  const view = (['month', 'week', 'day', 'agenda', 'tracker', 'inbox', 'settings', 'trash'].includes(p[0]) ? p[0] : 'day') as Nav['view']
+  return { view, date: /^\d{4}-\d{2}-\d{2}$/.test(p[1] || '') ? p[1] : today, domain: p[2] || undefined, sub: p[3] || undefined, id: p[4] || undefined }
+}
+function toHash(n: Nav) { return '#/' + [n.view, n.date, n.domain, n.sub, n.id].filter((x, i, a) => x !== undefined || a.slice(i).some(Boolean)).map(x => encodeURIComponent(x || '')).join('/') }
+
+export function App() {
+  const [lang0] = useState<Lang>(() => (localStorage.getItem('lang') as Lang) || 'ar')
+  const [session, setSession] = useState<{ uid: string; email?: string } | null | undefined>(undefined)
+  const [testMode, setTestMode] = useState(() => localStorage.getItem('test_mode') === '1')
+  const [store, setStore] = useState<Store | null>(null)
+  const t = makeT(lang0)
+
+  useEffect(() => {
+    if (testMode) { setSession({ uid: 'local-test-user' }); return }
+    const sb = supabase(); if (!sb) { setSession(null); return }
+    sb.auth.getSession().then(({ data }) => setSession(data.session ? { uid: data.session.user.id, email: data.session.user.email } : null))
+    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s ? { uid: s.user.id, email: s.user.email } : null))
+    return () => sub.subscription.unsubscribe()
+  }, [testMode])
+
+  useEffect(() => {
+    if (!session) { setStore(null); return }
+    let on = true
+    ;(async () => {
+      let backend
+      if (testMode) backend = new LocalTestBackend('local-test-user', 'hamsa-test-server')
+      else { const b = new SupabaseBackend(supabase()!); b.setUser(session.uid); backend = b }
+      const s = new Store(backend, (testMode ? 'hamsa-test-' : 'hamsa-') + session.uid)
+      await s.open()
+      if (on) setStore(s)
+      s.sync()
+    })()
+    return () => { on = false }
+  }, [session?.uid, testMode])
+
+  if (session === undefined) return <Splash />
+  if (!session) return <AuthScreen t={t} lang={lang0} onTest={() => { localStorage.setItem('test_mode', '1'); setTestMode(true) }} />
+  if (!store) return <Splash />
+  return <Shell store={store} uid={session.uid} testMode={testMode} signOut={async () => {
+    if (testMode) { localStorage.removeItem('test_mode'); setTestMode(false); setSession(null); return }
+    await supabase()?.auth.signOut()
+  }} />
+}
+
+function Splash() { return <div className="splash"><div className="logo">🌸</div><p>همسة لذاتي</p></div> }
+
+function AuthScreen({ t, lang, onTest }: { t: (k: string, v?: any) => string; lang: Lang; onTest: () => void }) {
+  const cfg = getConfig()
+  const [mode, setMode] = useState<'in' | 'up' | 'reset'>('in')
+  const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
+  const [url, setUrl] = useState(cfg.url); const [key, setKey] = useState(cfg.key)
+  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr' }, [lang])
+  const sb = supabase()
+  const submit = async () => {
+    if (!sb) return
+    setBusy(true); setMsg('')
+    try {
+      if (mode === 'in') { const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) throw error }
+      else if (mode === 'up') { const { error, data } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin } }); if (error) throw error; if (!data.session) setMsg(t('check_email_confirm')) }
+      else { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin }); if (error) throw error; setMsg(t('reset_sent')) }
+    } catch (e: any) { setMsg(e.message || String(e)) } finally { setBusy(false) }
+  }
+  return <div className="auth">
+    <div className="auth-card">
+      <div className="logo">🌸</div>
+      <h1>همسة لذاتي</h1>
+      <p className="muted">{t('tagline')}</p>
+      <div className="row center"><button className="link" onClick={() => { localStorage.setItem('lang', lang === 'ar' ? 'fr' : 'ar'); location.reload() }}>{lang === 'ar' ? 'Français' : 'العربية'}</button></div>
+      {sb ? <div className="form">
+        <Field label={t('email')}><input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></Field>
+        {mode !== 'reset' && <Field label={t('password')}><input type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={pw} onChange={e => setPw(e.target.value)} /></Field>}
+        <Btn kind="primary" disabled={busy} onClick={submit}>{t(mode === 'in' ? 'sign_in' : mode === 'up' ? 'sign_up' : 'send_reset')}</Btn>
+        {msg && <p className="info-box">{msg}</p>}
+        <div className="row between small">
+          <button className="link" onClick={() => setMode(mode === 'up' ? 'in' : 'up')}>{t(mode === 'up' ? 'have_account' : 'create_account')}</button>
+          <button className="link" onClick={() => setMode('reset')}>{t('forgot_password')}</button>
+        </div>
+      </div> : <div className="form">
+        <p className="warn-box small">{t('backend_not_configured')}</p>
+        <Field label="Supabase URL"><input dir="ltr" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://xxxx.supabase.co" /></Field>
+        <Field label="Anon / publishable key"><input dir="ltr" value={key} onChange={e => setKey(e.target.value)} /></Field>
+        <Btn kind="primary" onClick={() => { localStorage.setItem('sb_url', url.trim()); localStorage.setItem('sb_key', key.trim()); location.reload() }}>{t('save')}</Btn>
+      </div>}
+      <hr />
+      <Btn kind="ghost" onClick={onTest}>🧪 {t('try_test_mode')}</Btn>
+      <p className="muted small">{t('test_mode_explain')}</p>
+    </div>
+  </div>
+}
+
+function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; testMode: boolean; signOut: () => void }) {
+  const v = useStoreVersion(store)
+  const profileId = keyId('profile', uid)
+  const profile = useMemo(() => store.get('profiles', profileId) || { id: profileId, language: localStorage.getItem('lang') || 'ar', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Algiers', theme: 'auto' }, [v])
+  const lang = (profile.language || 'ar') as Lang
+  const tz = profile.timezone || 'Africa/Algiers'
+  const [today, setToday] = useState(() => todayIn(tz))
+  const [nav, setNav] = useState<Nav>(() => parseHash(todayIn(tz)))
+  const [toastMsg, setToastMsg] = useState<string | null>(null)
+  const t = useMemo(() => makeT(lang), [lang])
+
+  useEffect(() => { localStorage.setItem('lang', lang); document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr' }, [lang])
+  useEffect(() => { document.documentElement.dataset.theme = profile.theme || 'auto' }, [profile.theme])
+  useEffect(() => { const i = setInterval(() => setToday(todayIn(tz)), 60000); return () => clearInterval(i) }, [tz])
+  useEffect(() => { const f = () => setNav(parseHash(todayIn(tz))); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [tz])
+  // background sync: on focus, online, and every 45 s while visible
+  useEffect(() => {
+    const s = () => { if (document.visibilityState === 'visible') store.sync() }
+    window.addEventListener('focus', s); window.addEventListener('online', s); document.addEventListener('visibilitychange', s)
+    const i = setInterval(s, 45000)
+    const unload = (e: BeforeUnloadEvent) => { if (store.pendingCount) { e.preventDefault(); e.returnValue = '' } }
+    window.addEventListener('beforeunload', unload)
+    return () => { window.removeEventListener('focus', s); window.removeEventListener('online', s); document.removeEventListener('visibilitychange', s); clearInterval(i); window.removeEventListener('beforeunload', unload) }
+  }, [store])
+  // ensure profile row exists (deterministic id → no duplicates across devices)
+  useEffect(() => { if (!store.get('profiles', profileId) && store.state !== 'idle') store.save('profiles', profile) }, [store.state])
+
+  const go = useCallback((n: Partial<Nav>, replace = false) => {
+    setNav(prev => {
+      const next = { ...prev, ...n } as Nav
+      if ('view' in n && !('domain' in n)) { next.domain = undefined; next.sub = undefined; next.id = undefined }
+      if ('domain' in n && !('sub' in n)) { next.sub = undefined; next.id = undefined }
+      if ('sub' in n && !('id' in n)) next.id = undefined
+      const h = toHash(next)
+      if (replace) history.replaceState(null, '', h); else history.pushState(null, '', h)
+      return next
+    })
+    window.scrollTo({ top: 0 })
+  }, [])
+  const ctx: Ctx = {
+    store, profile, lang, t, today, tz, nav, go, back: () => history.back(),
+    setProfile: patch => store.save('profiles', { ...profile, ...patch }),
+    signOut, toast: m => { setToastMsg(m); setTimeout(() => setToastMsg(null), 2600) },
+  }
+  useReminders(ctx)
+
+  const domainTitle = nav.domain ? t('d_' + nav.domain) : null
+  return <AppCtx.Provider value={ctx}>
+    <div className="app">
+      <header className="top">
+        <div className="crumbs">
+          {(nav.domain || ['agenda', 'tracker', 'inbox', 'settings', 'trash'].includes(nav.view)) && <button className="back" onClick={() => history.length > 1 ? history.back() : go({ domain: undefined })} aria-label={t('back')}>{lang === 'ar' ? '→' : '←'}</button>}
+          <button className="crumb" onClick={() => go({ view: 'month', domain: undefined })}>{t('month_short')}</button>›
+          <button className="crumb" onClick={() => go({ view: 'week', domain: undefined })}>{t('week_short')}</button>›
+          <button className="crumb" onClick={() => go({ view: 'day', domain: undefined })}>{nav.date === today ? t('today') : nav.date}</button>
+          {domainTitle && <>›<b>{DOMAINS.find(d => d.k === nav.domain)?.icon} {domainTitle}</b></>}
+        </div>
+        <div className="top-actions">
+          <SyncPill />
+          <button className="icon-btn" onClick={() => go({ view: 'agenda' })} title={t('agenda_all')}>📆</button>
+          <button className="icon-btn" onClick={() => go({ view: 'tracker' })} title={t('tracker')}>📊</button>
+          <button className="icon-btn" onClick={() => go({ view: 'inbox' })} title={t('inbox')}>📥{store.all('captures').filter(c => !c.processed_to).length ? <i className="badge" /> : null}</button>
+          <button className="icon-btn" onClick={() => go({ view: 'settings' })} title={t('settings')}>⚙️</button>
+        </div>
+      </header>
+      {testMode && <div className="test-banner">🧪 {t('test_mode_banner')}</div>}
+      {store.conflicts.length > 0 && <div className="test-banner warn" onClick={() => go({ view: 'settings' })}>⚠️ {t('conflicts_banner', { n: store.conflicts.length })}</div>}
+      <main className="main">
+        {nav.domain ? <DomainRouter domain={nav.domain} /> :
+          nav.view === 'month' ? <MonthView /> : nav.view === 'week' ? <WeekView /> : nav.view === 'agenda' ? <AgendaAll /> :
+          nav.view === 'tracker' ? <Tracker /> : nav.view === 'inbox' ? <Inbox /> : nav.view === 'settings' ? <><Settings /><p className="center"><button className="link" onClick={() => go({ view: 'trash' })}>🗑️ {t('trash')}</button></p></> :
+          nav.view === 'trash' ? <Trash /> : <DayView />}
+      </main>
+      <CaptureButton />
+      <nav className="bottom">
+        {(['month', 'week', 'day'] as const).map(vw => <button key={vw} className={nav.view === vw && !nav.domain ? 'on' : ''} onClick={() => go({ view: vw, date: vw === 'day' && nav.view !== 'day' ? nav.date : nav.date })}>
+          <span>{vw === 'month' ? '🗓️' : vw === 'week' ? '📅' : '☀️'}</span><small>{t('nav_' + vw)}</small></button>)}
+        <button onClick={() => go({ view: 'day', date: today })} className="today-btn"><span>◎</span><small>{t('today')}</small></button>
+      </nav>
+      {toastMsg && <div className="toast">{toastMsg}</div>}
+    </div>
+  </AppCtx.Provider>
+}
+
+function DomainRouter({ domain }: { domain: string }) {
+  switch (domain) {
+    case 'worship': return <WorshipScreen />
+    case 'hamasat': return <HamasatScreen />
+    case 'health': return <HealthScreen />
+    case 'home': return <HomeScreen />
+    case 'family': return <FamilyScreen />
+    case 'budget': return <BudgetScreen />
+    case 'paths': return <PathsScreen />
+    case 'work': case 'learning': case 'habits': return <GenericDomain domain={domain} />
+    default: return <DayView />
+  }
+}
+
+function SyncPill() {
+  const { store, t } = useAppStore()
+  const s = store.state
+  const label = s === 'saving' ? t('sync_saving') : s === 'saved' || s === 'idle' ? (store.pendingCount ? t('sync_saving') : t('sync_saved')) : s === 'offline' ? t('sync_offline') : t('sync_error')
+  return <button className={`sync ${s}`} onClick={() => store.sync()} title={store.lastError || ''}>{s === 'saving' ? '⏳' : s === 'offline' ? '📴' : s === 'error' ? '⚠️' : '✓'} {label}{store.pendingCount ? ` (${store.pendingCount})` : ''}</button>
+}
+import { useApp as useAppStore } from './core'
+
+/** In-app reminders while the app is open (no duplicates; respects quiet hours). Closed-app push is NOT implemented. */
+function useReminders(ctx: Ctx) {
+  const { store, profile, today, tz, t } = ctx
+  useEffect(() => {
+    const tick = () => {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+      const now = nowTimeIn(tz); const nm = toMin(now)!
+      const qf = toMin(profile.quiet_from || '22:00')!, qt = toMin(profile.quiet_to || '07:00')!
+      const quiet = qf > qt ? (nm >= qf || nm < qt) : (nm >= qf && nm < qt)
+      if (quiet) return
+      const sent: string[] = JSON.parse(localStorage.getItem('sent_notifs') || '[]')
+      const send = (key: string, title: string, body: string) => {
+        if (sent.includes(key)) return
+        sent.push(key); localStorage.setItem('sent_notifs', JSON.stringify(sent.slice(-300)))
+        try { new Notification(title, { body, tag: key, icon: '/icon-192.png' }) } catch { /* ignore */ }
+      }
+      if (profile.notify_items !== false) {
+        for (const o of occurrencesOn(today, store.all('items'), store.all('item_events'), today, false)) {
+          if (o.status !== 'open' || o.item.reminder === null || o.item.reminder === undefined || !o.item.start_time) continue
+          const at = toMin(o.item.start_time)! - Number(o.item.reminder)
+          if (nm >= at && nm <= at + 10) send(`item:${o.item.id}:${today}`, '🌸 ' + o.item.title, o.item.start_time.slice(0, 5))
+        }
+      }
+      if (profile.notify_wird !== false && nm >= toMin(profile.wird_reminder_time || '20:00')!) {
+        const plans = store.all('quran_plans').filter(p => p.status === 'active' && p.track === 'wird')
+        const doneToday = store.all('quran_progress').some(p => p.log_date === today)
+        if (plans.length && !doneToday) send(`wird:${today}`, '📗 ' + t('wird_reminder_title'), t('wird_reminder_body'))
+      }
+    }
+    tick(); const i = setInterval(tick, 60000); return () => clearInterval(i)
+  }, [store, profile, today, tz])
+}
