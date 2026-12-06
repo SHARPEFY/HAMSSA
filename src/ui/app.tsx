@@ -2,6 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { LocalTestBackend, SupabaseBackend } from '../lib/backend'
 import { Store } from '../lib/store'
+import { TABLE_NAMES } from '../lib/tables'
+import { isEncryptedTable } from '../lib/codec'
+import { forgetKeys } from '../lib/vault'
+import { VaultGate, rememberTypedPassword } from './vaultgate'
+import { setVaultKey } from './keyref'
+import { PrivacyText } from './privacy'
 import { occurrencesOn } from '../lib/agenda'
 import { nowTimeIn, toMin, todayIn } from '../lib/dates'
 import { DOMAINS } from '../content/library'
@@ -39,43 +45,101 @@ function parseHash(today: string): Nav {
 }
 function toHash(n: Nav) { return '#/' + [n.view, n.date, n.domain, n.sub, n.id].filter((x, i, a) => x !== undefined || a.slice(i).some(Boolean)).map(x => encodeURIComponent(x || '')).join('/') }
 
+// The unlocked data key lives in memory only (and as a non-extractable key in this device's IndexedDB).
+let currentKey: CryptoKey | null = null
+const getKey = () => currentKey
+const setCurrentKey = (k: CryptoKey | null) => { currentKey = k; setVaultKey(k) }
+
+/** Sign out = also erase every local copy (cache, outbox, unlocked key) from this device. */
+async function wipeDevice(store: Store | null) {
+  try { await store?.wipeLocal() } catch { /* ignore */ }
+  await forgetKeys(); setCurrentKey(null)
+  for (const k of ['sent_notifs', 'q_size', 'q_night']) localStorage.removeItem(k)
+}
+
 export function App() {
   const [lang0] = useState<Lang>(() => (localStorage.getItem('lang') as Lang) || 'ar')
   const [session, setSession] = useState<{ uid: string; email?: string } | null | undefined>(undefined)
   const [testMode, setTestMode] = useState(() => localStorage.getItem('test_mode') === '1')
-  const [store, setStore] = useState<Store | null>(null)
+  const [recovering, setRecovering] = useState(false)
   const t = makeT(lang0)
 
   useEffect(() => {
     if (testMode) { setSession({ uid: 'local-test-user' }); return }
     const sb = supabase(); if (!sb) { setSession(null); return }
     sb.auth.getSession().then(({ data }) => setSession(data.session ? { uid: data.session.user.id, email: data.session.user.email } : null))
-    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s ? { uid: s.user.id, email: s.user.email } : null))
+    const { data: sub } = sb.auth.onAuthStateChange((e, s) => {
+      if (e === 'PASSWORD_RECOVERY') setRecovering(true)
+      setSession(s ? { uid: s.user.id, email: s.user.email } : null)
+    })
     return () => sub.subscription.unsubscribe()
   }, [testMode])
 
-  useEffect(() => {
-    if (!session) { setStore(null); return }
-    let on = true
-    ;(async () => {
-      let backend
-      if (testMode) backend = new LocalTestBackend('local-test-user', 'hamsa-test-server')
-      else { const b = new SupabaseBackend(supabase()!); b.setUser(session.uid); backend = b }
-      const s = new Store(backend, (testMode ? 'hamsa-test-' : 'hamsa-') + session.uid)
-      await s.open()
-      if (on) setStore(s)
-      s.sync()
-    })()
-    return () => { on = false }
-  }, [session?.uid, testMode])
+  const signOut = async (store: Store | null) => {
+    await wipeDevice(store)
+    if (testMode) { localStorage.removeItem('test_mode'); setTestMode(false); setSession(null); return }
+    await supabase()?.auth.signOut()
+  }
 
   if (session === undefined) return <Splash />
   if (!session) return <AuthScreen t={t} lang={lang0} onTest={() => { localStorage.setItem('test_mode', '1'); setTestMode(true) }} />
-  if (!store) return <Splash />
-  return <Shell store={store} uid={session.uid} testMode={testMode} signOut={async () => {
-    if (testMode) { localStorage.removeItem('test_mode'); setTestMode(false); setSession(null); return }
-    await supabase()?.auth.signOut()
-  }} />
+  if (recovering) return <NewPasswordScreen t={t} onDone={() => setRecovering(false)} />
+  return <Authed key={session.uid} uid={session.uid} testMode={testMode} lang={lang0} signOut={signOut} />
+}
+
+function Authed({ uid, testMode, lang, signOut }: { uid: string; testMode: boolean; lang: Lang; signOut: (s: Store | null) => void }) {
+  const backend = useMemo(() => {
+    if (testMode) return new LocalTestBackend('local-test-user', 'hamsa-test-server', getKey)
+    const b = new SupabaseBackend(supabase()!, getKey); b.setUser(uid); return b
+  }, [uid, testMode])
+  const [store, setStore] = useState<Store | null>(null)
+  const [unlocked, setUnlocked] = useState(false)
+  useEffect(() => {
+    if (!unlocked) return
+    let on = true
+    ;(async () => {
+      const s = new Store(backend, (testMode ? 'hamsa-test-' : 'hamsa-') + uid)
+      await s.open()
+      if (on) setStore(s)
+      await s.sync()
+      await migrateToEncrypted(s, uid)
+    })()
+    return () => { on = false }
+  }, [unlocked])
+  return <VaultGate uid={uid} backend={backend} lang={lang} testMode={testMode} setKey={k => { setCurrentKey(k); setUnlocked(true) }} onSignOut={() => signOut(null)}>
+    {store ? <Shell store={store} uid={uid} testMode={testMode} signOut={() => signOut(store)} /> : <Splash />}
+  </VaultGate>
+}
+
+/** One-time: re-save rows created before encryption existed, so the server copy becomes ciphertext. */
+async function migrateToEncrypted(store: Store, uid: string) {
+  const pid = keyId('profile', uid)
+  if (store.get('profiles', pid)?.e2ee_v1) return
+  for (const t of TABLE_NAMES) {
+    if (!isEncryptedTable(t) || t === 'profiles') continue
+    for (const r of store.all(t, true)) { const { version: _v, updated_at: _u, ...rest } = r; await store.save(t, { ...rest, id: r.id }) }
+  }
+  const p = store.get('profiles', pid)
+  await store.save('profiles', { ...(p || { id: pid, language: localStorage.getItem('lang') || 'ar', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Algiers', theme: 'auto' }), e2ee_v1: true })
+}
+
+function NewPasswordScreen({ t, onDone }: { t: (k: string, v?: any) => string; onDone: () => void }) {
+  const [pw, setPw] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
+  return <div className="auth"><div className="auth-card"><div className="logo">🔑</div>
+    <h2>{t('new_password_title')}</h2>
+    <div className="form">
+      <Field label={t('new_password')}><input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /></Field>
+      <Btn kind="primary" disabled={busy || pw.length < 8} onClick={async () => {
+        setBusy(true); setMsg('')
+        const { error } = await supabase()!.auth.updateUser({ password: pw })
+        setBusy(false)
+        if (error) return setMsg(error.message)
+        rememberTypedPassword(pw); onDone()
+      }}>{t('save')}</Btn>
+      <p className="muted small">{t('password_rules')}</p>
+      {msg && <p className="warn-box small">{msg}</p>}
+    </div>
+  </div></div>
 }
 
 function Splash() { return <div className="splash"><div className="logo">🌸</div><p>همسة لذاتي</p></div> }
@@ -84,6 +148,7 @@ function AuthScreen({ t, lang, onTest }: { t: (k: string, v?: any) => string; la
   const cfg = getConfig()
   const [mode, setMode] = useState<'in' | 'up' | 'reset'>('in')
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
+  const [policy, setPolicy] = useState(false)
   const [url, setUrl] = useState(cfg.url); const [key, setKey] = useState(cfg.key)
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr' }, [lang])
   const sb = supabase()
@@ -91,8 +156,8 @@ function AuthScreen({ t, lang, onTest }: { t: (k: string, v?: any) => string; la
     if (!sb) return
     setBusy(true); setMsg('')
     try {
-      if (mode === 'in') { const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) throw error }
-      else if (mode === 'up') { const { error, data } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin } }); if (error) throw error; if (!data.session) setMsg(t('check_email_confirm')) }
+      if (mode === 'in') { rememberTypedPassword(pw); const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) { rememberTypedPassword(null); throw error } }
+      else if (mode === 'up') { if (pw.length < 8) throw new Error(t('password_rules')); rememberTypedPassword(pw); const { error, data } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin } }); if (error) throw error; if (!data.session) { rememberTypedPassword(null); setMsg(t('check_email_confirm')) } }
       else { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin }); if (error) throw error; setMsg(t('reset_sent')) }
     } catch (e: any) { setMsg(e.message || String(e)) } finally { setBusy(false) }
   }
@@ -117,6 +182,8 @@ function AuthScreen({ t, lang, onTest }: { t: (k: string, v?: any) => string; la
         <Field label="Anon / publishable key"><input dir="ltr" value={key} onChange={e => setKey(e.target.value)} /></Field>
         <Btn kind="primary" onClick={() => { localStorage.setItem('sb_url', url.trim()); localStorage.setItem('sb_key', key.trim()); location.reload() }}>{t('save')}</Btn>
       </div>}
+      <button className="link small" onClick={() => setPolicy(true)}>🔒 {t('privacy_policy')}</button>
+      {policy && <div className="modal-bg" onClick={() => setPolicy(false)}><div className="modal wide" onClick={e => e.stopPropagation()}><header className="modal-h"><h2>{t('privacy_policy')}</h2><button className="x" onClick={() => setPolicy(false)}>✕</button></header><div className="modal-b"><PrivacyText lang={lang} /></div></div></div>}
       <hr />
       <Btn kind="ghost" onClick={onTest}>🧪 {t('try_test_mode')}</Btn>
       <p className="muted small">{t('test_mode_explain')}</p>

@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { occurrencesOn } from '../lib/agenda'
 import { addDays, range } from '../lib/dates'
-import { Btn, Card, Chips, Field, useApp, useRows } from './core'
+import { Btn, Card, Chips, Field, Modal, useApp, useRows } from './core'
+import { open, rotateRecoveryKey, seal } from '../lib/vault'
+import { PrivacyText } from './privacy'
+import { ShowRecovery } from './vaultgate'
+import { getVaultKey } from './keyref'
 import { ConflictsPanel } from './views'
 
 /** ICS export (one-time file). Continuous Apple Calendar sync needs a subscribed feed URL — not implemented yet (see docs). */
@@ -31,6 +35,7 @@ function download(name: string, text: string, type: string) {
 export function Settings() {
   const { t, lang, profile, setProfile, store, signOut, today, toast, tz } = useApp()
   const items = useRows('items'); const events = useRows('item_events')
+  const [showPolicy, setShowPolicy] = useState(false); const [rotate, setRotate] = useState(false); const [del, setDel] = useState(false)
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported')
   const zones = (Intl as any).supportedValuesOf ? (Intl as any).supportedValuesOf('timeZone') as string[] : [tz]
   return <div className="grid2">
@@ -63,21 +68,75 @@ export function Settings() {
       <p className="muted small">{t('ics_continuous_todo')}</p>
     </Card>
     <Card title={t('backup')} icon="💾">
-      <p className="small">{t('backup_explain')}</p>
+      <p className="small">{t('backup_explain_enc')}</p>
       <div className="row wrap">
-        <Btn onClick={() => download(`hamsa-backup-${today}.json`, JSON.stringify(store.exportAll()), 'application/json')}>⬇ {t('export_backup')}</Btn>
+        <Btn onClick={async () => {
+          const k = getVaultKey(); if (!k) return
+          const payload = { app: 'hamsa-lidhati', encrypted: true, exported_at: new Date().toISOString(), data: await seal(k, store.exportAll(), 'backup') }
+          download(`hamsa-backup-${today}.json`, JSON.stringify(payload), 'application/json')
+        }}>⬇ {t('export_backup')}</Btn>
         <label className="btn soft">⬆ {t('import_backup')}<input type="file" accept="application/json" hidden onChange={async e => {
           const f = e.target.files?.[0]; if (!f) return
-          try { const n = await store.importAll(JSON.parse(await f.text())); toast(t('restored_n', { n })) } catch { toast(t('invalid_file')) }
+          try {
+            const j = JSON.parse(await f.text())
+            const dump = j.encrypted ? await open(getVaultKey()!, j.data, 'backup') : j
+            const n = await store.importAll(dump); toast(t('restored_n', { n }))
+          } catch { toast(t('invalid_file')) }
         }} /></label>
       </div>
       <p className="muted small">{t('import_safe')}</p>
     </Card>
-    <Card title={t('privacy')} icon="🔒"><p className="small">{t('privacy_text')}</p></Card>
+    <Card title={t('privacy')} icon="🔒">
+      <p className="small">✅ {t('e2ee_active')}</p>
+      <div className="row wrap">
+        <Btn onClick={() => setShowPolicy(true)}>{t('privacy_policy')}</Btn>
+        {store.backend.kind === 'supabase' && <Btn onClick={() => setRotate(true)}>{t('new_recovery_key')}</Btn>}
+      </div>
+    </Card>
     <Card title={t('account')} icon="👤">
       <p className="small">{store.backend.kind === 'supabase' ? t('signed_in') : t('test_mode_label')}</p>
-      <Btn kind="danger" onClick={signOut}>{t('sign_out')}</Btn>
+      <div className="row wrap"><Btn onClick={signOut}>{t('sign_out')}</Btn><Btn kind="danger" onClick={() => setDel(true)}>{t('delete_account')}</Btn></div>
+      <p className="muted small">{t('sign_out_wipes')}</p>
     </Card>
+    {showPolicy && <Modal title={t('privacy_policy')} onClose={() => setShowPolicy(false)} wide><PrivacyText lang={lang} /></Modal>}
+    {rotate && <RotateDialog onClose={() => setRotate(false)} />}
+    {del && <DeleteDialog onClose={() => setDel(false)} />}
     <Card title={t('about')} icon="🌸"><p className="small">{t('about_text')}</p><p className="muted small">{t('quran_attribution')}</p></Card>
   </div>
+}
+
+function RotateDialog({ onClose }: { onClose: () => void }) {
+  const { t, store } = useApp()
+  const [pw, setPw] = useState(''); const [code, setCode] = useState<string | null>(null); const [err, setErr] = useState('')
+  return <Modal title={t('new_recovery_key')} onClose={onClose}>
+    {code ? <ShowRecovery t={t} code={code} onDone={onClose} /> : <div className="form">
+      <p className="small">{t('rotate_explain')}</p>
+      <Field label={t('password')}><input type="password" value={pw} onChange={e => setPw(e.target.value)} /></Field>
+      {err && <p className="warn-box small">{err}</p>}
+      <Btn kind="primary" disabled={!pw} onClick={async () => {
+        const keys = await store.backend.getKeys(); if (!keys) return
+        const r = await rotateRecoveryKey(keys, pw)
+        if (!r) return setErr(t('wrong_password'))
+        await store.backend.putKeys(r.keys, false); setCode(r.recoveryKey)
+      }}>{t('confirm')}</Btn>
+    </div>}
+  </Modal>
+}
+function DeleteDialog({ onClose }: { onClose: () => void }) {
+  const { t, store, signOut } = useApp()
+  const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
+  const word = t('delete_word')
+  return <Modal title={t('delete_account')} onClose={onClose}>
+    <div className="form">
+      <p className="warn-box">{t('delete_account_warning')}</p>
+      <p className="small">{t('delete_type_word', { w: word })}</p>
+      <input value={txt} onChange={e => setTxt(e.target.value)} />
+      {err && <p className="warn-box small">{err}</p>}
+      <div className="row end"><Btn onClick={onClose}>{t('cancel')}</Btn>
+        <Btn kind="danger" disabled={busy || txt.trim() !== word} onClick={async () => {
+          setBusy(true)
+          try { await store.backend.deleteAccount(); await signOut() } catch (e: any) { setErr(String(e?.message || e)); setBusy(false) }
+        }}>{busy ? '…' : t('delete_account_final')}</Btn></div>
+    </div>
+  </Modal>
 }

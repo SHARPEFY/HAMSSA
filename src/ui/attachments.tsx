@@ -36,7 +36,8 @@ function AttView({ r }: { r: any }) {
     let on = true
     ;(async () => {
       const local = await store.localBlob(r.storage_path)
-      const u = local ? URL.createObjectURL(local) : await store.backend.fileUrl(r.storage_path)
+      const blob = local || await store.backend.fetchFile(r.storage_path, r.mime)
+      const u = blob ? URL.createObjectURL(blob) : null
       if (on) setUrl(u)
     })()
     return () => { on = false }

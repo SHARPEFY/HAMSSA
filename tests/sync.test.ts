@@ -2,13 +2,17 @@ import 'fake-indexeddb/auto'
 import { describe, it, expect } from 'vitest'
 import { LocalTestBackend } from '../src/lib/backend'
 import { Store } from '../src/lib/store'
+import { webcrypto } from 'node:crypto'
+const KEY = await (webcrypto as any).subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+const key = () => KEY as CryptoKey
+const mk = () => new LocalTestBackend('u', null, key)
 
 let n = 0
 async function device(server: LocalTestBackend) { const s = new Store(server, 'dev' + (n++)); await s.open(); return s }
 
 describe('sync engine', () => {
   it('phone → iPad: a mood saved on one device appears on the other (acceptance 1)', async () => {
-    const server = new LocalTestBackend()
+    const server = mk()
     const phone = await device(server), ipad = await device(server)
     await phone.save('moods', { log_date: '2026-12-06', feelings: ['calm'], energy: 4 })
     await phone.flush()
@@ -17,7 +21,7 @@ describe('sync engine', () => {
     expect(ipad.all('moods').map(m => m.feelings)).toEqual([['calm']])
   })
   it('does not report saved while offline; queues and retries without duplicates (acceptance 16)', async () => {
-    const server = new LocalTestBackend()
+    const server = mk()
     const s = await device(server)
     server.offline = true
     const r = await s.save('captures', { body: 'فكرة' })
@@ -32,7 +36,7 @@ describe('sync engine', () => {
     expect((await server.pull('captures', null))[0].body).toBe('فكرة معدلة')
   })
   it('a retried insert after a lost response creates no duplicate', async () => {
-    const server = new LocalTestBackend()
+    const server = mk()
     await server.insert('people', { id: 'p1', name: 'بنتي' }, 'm1')
     await server.insert('people', { id: 'p1', name: 'بنتي' }, 'm1')
     expect((await server.pull('people', null)).length).toBe(1)
@@ -42,7 +46,7 @@ describe('sync engine', () => {
     expect(again.ok).toBe(true)
   })
   it('concurrent edits produce a visible conflict, never a silent overwrite', async () => {
-    const server = new LocalTestBackend()
+    const server = mk()
     const a = await device(server), b = await device(server)
     const row = await a.save('items', { kind: 'appointment', title: 'طبيبة', current_date_: '2026-12-10' })
     await a.flush(); await b.pullAll()
@@ -55,7 +59,7 @@ describe('sync engine', () => {
     expect(b.conflicts.length).toBe(0)
   })
   it('edit from any view updates everywhere (single source)', async () => {
-    const server = new LocalTestBackend()
+    const server = mk()
     const s = await device(server)
     const p = await s.save('people', { name: 'بنتي', relation: 'child' })
     const appt = await s.save('items', { kind: 'appointment', domain: 'family', title: 'طبيبة', person_id: p.id, current_date_: '2026-12-10', original_date: '2026-12-10' })
@@ -65,7 +69,7 @@ describe('sync engine', () => {
     expect(all.filter(i => i.person_id === p.id)[0].current_date_).toBe('2026-12-11')
   })
   it('soft delete and restore', async () => {
-    const server = new LocalTestBackend()
+    const server = mk()
     const s = await device(server)
     const r = await s.save('captures', { body: 'x' })
     await s.remove('captures', r.id); expect(s.all('captures').length).toBe(0)
@@ -73,7 +77,7 @@ describe('sync engine', () => {
     await s.flush(); expect(s.state).toBe('saved')
   })
   it('survives reload: outbox persisted', async () => {
-    const server = new LocalTestBackend(); server.offline = true
+    const server = mk(); server.offline = true
     const name = 'reload-test'
     const s1 = new Store(server, name); await s1.open()
     await s1.save('journal_entries', { body: 'لا تضيع' }); await s1.flush()
