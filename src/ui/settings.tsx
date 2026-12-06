@@ -70,6 +70,9 @@ export function Settings() {
       {profile.notify_whispers !== false && <Field label={t('whisper_time')}><input type="time" value={profile.whisper_time || '08:30'} onChange={e => setProfile({ whisper_time: e.target.value })} /></Field>}
       <label className="check"><input type="checkbox" checked={profile.notify_evening !== false} onChange={e => setProfile({ notify_evening: e.target.checked })} />🤍 {t('notify_evening')}</label>
       {profile.notify_evening !== false && <Field label={t('evening_time')}><input type="time" value={profile.evening_time || '21:00'} onChange={e => setProfile({ evening_time: e.target.value })} /></Field>}
+      <label className="check"><input type="checkbox" checked={profile.notify_review !== false} onChange={e => setProfile({ notify_review: e.target.checked })} />🌿 {t('notify_review')}</label>
+      {profile.notify_review !== false && <Field label={t('review_time')}><input type="time" value={profile.review_time || '20:00'} onChange={e => setProfile({ review_time: e.target.value })} /></Field>}
+      <label className="check"><input type="checkbox" checked={profile.notify_duas !== false} onChange={e => setProfile({ notify_duas: e.target.checked })} />🤲 {t('notify_duas')}</label>
       <p className="muted small">{t('smart_whisper_explain')}</p>
       <Field label={t('wird_reminder_time')}><input type="time" value={profile.wird_reminder_time || '20:00'} onChange={e => setProfile({ wird_reminder_time: e.target.value })} /></Field>
     </Card>

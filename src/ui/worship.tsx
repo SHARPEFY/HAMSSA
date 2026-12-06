@@ -5,6 +5,8 @@ import { addDays, weekday } from '../lib/dates'
 import { FAST_TYPES, fastingInfo, hijriLabel, qadaBalance, toHijri, upcomingFasts } from '../lib/hijri'
 import { LocationCard } from './location'
 import { Misbaha } from './misbaha'
+import { DuaJournal } from './duas'
+import { QiblaTab } from './qibla'
 import { increment, markDone, reopen, setCount, type Counter } from '../lib/dhikr'
 import { computeTimes, METHODS, PRAYERS, tzOffset } from '../lib/prayer'
 import {
@@ -45,7 +47,7 @@ export function PrayerStrip({ date }: { date: string }) {
     if (next) store.save('prayer_logs', { id, log_date: date, prayer_key: k, status: 'done', deleted_at: null })
     else store.remove('prayer_logs', id)
   }
-  return <Card title={t('prayers')} icon="🕌" action={<div className="row"><Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'misbaha' })} aria-label={t('w_misbaha')}>📿</Btn><Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'prayers' })}>›</Btn></div>}>
+  return <Card title={t('prayers')} icon="🕌" action={<div className="row"><Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'qibla' })} aria-label={t('w_qibla')}>🧭</Btn><Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'misbaha' })} aria-label={t('w_misbaha')}>📿</Btn><Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'prayers' })}>›</Btn></div>}>
     {excused && <p className="info-box">🌙 {t('excuse_active')}</p>}
     <div className="prayers">
       {FARD.map(p => {
@@ -61,7 +63,7 @@ export function PrayerStrip({ date }: { date: string }) {
 }
 
 // ───────────── Worship screen ─────────────
-const TABS = ['prayers', 'fasting', 'quran', 'misbaha', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
+const TABS = ['prayers', 'qibla', 'fasting', 'quran', 'misbaha', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
 export function WorshipScreen() {
   const { t, nav, go } = useApp()
   const tab = (nav.sub || 'prayers') as typeof TABS[number]
@@ -72,7 +74,8 @@ export function WorshipScreen() {
     {tab === 'quran' && <QuranTab />}
     {tab === 'misbaha' && <Misbaha />}
     {tab === 'adhkar' && <AdhkarTab />}
-    {tab === 'duas' && <PersonalDuas />}
+    {tab === 'qibla' && <QiblaTab />}
+    {tab === 'duas' && <DuaJournal />}
     {tab === 'sadaqat' && <SadaqatTab />}
     {tab === 'lessons' && <LessonsTab />}
     {tab === 'tajweed' && <TajweedTab />}
@@ -301,14 +304,6 @@ function AddDhikr({ category = 'personal' }: { category?: string }) {
       <Btn kind="primary" onClick={() => { if (!txt.trim()) return; store.save('dhikr_items', { category, text_ar: txt.trim(), target: tg ? Number(tg) : null }); setTxt(''); setTg('') }}>{t('add')}</Btn>
     </div>
   </Card>
-}
-function PersonalDuas() {
-  const { t, nav } = useApp()
-  const duas = useRows('dhikr_items', r => r.category === 'dua')
-  return <div className="dhikr-list">
-    {duas.length ? duas.map(d => <DhikrCard key={d.id} dkey={'custom:' + d.id} date={nav.date} text={d.text_ar} target={d.target} />) : <Empty>{t('add_personal_dua')}</Empty>}
-    <AddDhikr category="dua" />
-  </div>
 }
 function SadaqatTab() {
   const { t, store, nav, lang } = useApp()

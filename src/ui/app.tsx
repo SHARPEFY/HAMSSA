@@ -6,6 +6,7 @@ import { isEncryptedTable } from '../lib/codec'
 import { forgetKeys } from '../lib/vault'
 import { VaultGate, rememberTypedPassword } from './vaultgate'
 import { setVaultKey, getVaultKey } from './keyref'
+import { timesForProfile } from '../lib/prayer'
 import { planPushes, syncPushJobs } from '../lib/push'
 import { whisperData } from './hamasat'
 import { whisperOfDay } from '../content/library'
@@ -347,7 +348,8 @@ function usePushSync(ctx: Ctx) {
       if (!sb || !dek || !navigator.onLine) return
       try {
         const plan = planPushes({ items: store.all('items'), events: store.all('item_events'), plans: store.all('quran_plans'), progress: store.all('quran_progress'), profile, today, now: new Date(), idFor: keyId, t,
-          wdata: whisperData(store, profile, t), lang: ctx.lang, fallback: d => whisperOfDay(d, ctx.lang).text })
+          wdata: whisperData(store, profile, t), lang: ctx.lang, fallback: d => whisperOfDay(d, ctx.lang).text,
+          duas: store.all('dhikr_items'), prayerTimes: d => timesForProfile(profile, d) })
         await syncPushJobs(sb, store, dek, plan)
       } catch { /* retried on next change */ }
     }, 4000)

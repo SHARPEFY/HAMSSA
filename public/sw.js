@@ -34,14 +34,14 @@ async function openSealed(key, sealed, aad) {
 }
 self.addEventListener('push', e => {
   e.waitUntil((async () => {
-    let title = 'همسة لذاتي', body = 'لديك تذكير 🌸', tag
+    let title = 'همسة لذاتي', body = 'لديك تذكير 🌸', tag, url = '/#/day'
     try {
       const d = e.data ? e.data.json() : {}
       tag = d.tag || d.id
       const key = d.uid ? await getKey(d.uid) : null
-      if (key && d.payload) { const p = await openSealed(key, d.payload, 'push:' + d.id); title = p.title || title; body = p.body || body }
+      if (key && d.payload) { const p = await openSealed(key, d.payload, 'push:' + d.id); title = p.title || title; body = p.body || body; if (typeof p.url === 'string' && p.url.startsWith('/')) url = p.url }
     } catch (_) { /* signed out on this device or unreadable: show the generic text, never anything sensitive */ }
-    await self.registration.showNotification(title, { body, tag, icon: '/icon-192.png', badge: '/icon-192.png', lang: 'ar', dir: 'auto', data: { url: '/#/day' } })
+    await self.registration.showNotification(title, { body, tag, icon: '/icon-192.png', badge: '/icon-192.png', lang: 'ar', dir: 'auto', data: { url } })
   })())
 })
 self.addEventListener('notificationclick', e => {

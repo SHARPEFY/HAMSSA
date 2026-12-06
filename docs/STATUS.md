@@ -53,3 +53,9 @@
 - حماية التسجيل بـ Cloudflare Turnstile (تُفعَّل بمفتاح VITE_TURNSTILE_SITE_KEY + إعداد Supabase).
 - إشعارات Web Push عند الإغلاق: pg_cron كل دقيقة ← /api/push-dispatch على Vercel ← web-push؛ النص مشفّر طرفيًا.
 - قبل الإطلاق: خادم بريد خاص (Custom SMTP) — خادم Supabase الافتراضي لا يرسل إلا لأعضاء الفريق.
+
+## 2026-12-06 — Bilan, carnet d'invocations, Qibla
+- Bilan automatique semaine/mois (`src/lib/review.ts`, `src/ui/review.tsx`) calculé sur l'appareil + notification le vendredi (fin de semaine) et le dernier jour du mois (`review_time`, 20:00).
+- Carnet d'invocations (`src/ui/duas.tsx`) : invocations en cours / exaucées (date + note), rappel chiffré aux moments d'exaucement (dernière heure du vendredi, ‘Arafa, iftar en Ramadan) via `planPushes`.
+- Boussole Qibla (`src/lib/qibla.ts`, `src/ui/qibla.tsx`) : calcul local, capteurs du téléphone (iOS : permission), repli sur le degré affiché.
+- Le service worker ouvre la page indiquée dans la notification (champ `url` chiffré).

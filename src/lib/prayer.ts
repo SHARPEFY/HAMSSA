@@ -89,3 +89,11 @@ export const CITIES: { name: string; lat: number; lng: number; tz: string; metho
   { name: 'مكة المكرمة', lat: 21.3891, lng: 39.8579, tz: 'Asia/Riyadh', method: 'ummalqura' },
   { name: 'القاهرة', lat: 30.0444, lng: 31.2357, tz: 'Africa/Cairo', method: 'egypt' },
 ]
+
+/** Prayer times for the user's saved location/method, or null if no location is set. */
+export function timesForProfile(profile: Record<string, any>, date: string): PrayerTimes | null {
+  const loc = profile.prayer_location as { lat: number; lng: number; tz: string } | undefined
+  if (!loc) return null
+  const m = METHODS[profile.prayer_method || 'algeria'] || METHODS.algeria
+  return computeTimes(date, loc.lat, loc.lng, tzOffset(loc.tz, date), m, profile.asr_factor || 1)
+}

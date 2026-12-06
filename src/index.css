@@ -267,3 +267,27 @@ body { overflow-x: hidden; } .period-nav h2 { min-width: 0; } .hijri { white-spa
 .oauth-btn.apple { background: #000; color: #fff; border-color: #000; }
 .or { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; } .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .evening-whisper { background: var(--rose-soft); border-radius: 12px; padding: 8px 12px; text-align: center; }
+
+/* ── Qibla compass ── */
+.qibla-card .compass { position: relative; width: 260px; height: 260px; margin: 18px auto 8px; max-width: 100%; }
+.compass .dial { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--line); background: radial-gradient(circle, var(--card) 55%, var(--mauve-soft) 100%); }
+.compass .cp { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px; line-height: 28px; text-align: center; font-weight: 700; color: var(--muted); }
+.compass .cp-n { color: var(--danger); }
+.compass .qibla-ray { position: absolute; left: 50%; top: 22px; bottom: 50%; width: 4px; margin-left: -2px; background: var(--sage); border-radius: 2px; transform-origin: 50% 100%; }
+.compass .kaaba { position: absolute; top: -18px; left: 50%; width: 32px; margin-left: -16px; font-size: 26px; text-align: center; display: block; }
+.compass .phone-arrow { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); color: var(--mauve); font-size: 18px; }
+.compass.aligned .dial { border-color: var(--sage); box-shadow: 0 0 0 8px var(--sage-soft); }
+.qibla-deg { font-size: 1.1rem; }
+
+/* ── Dua journal ── */
+.dua-card .dua-text { font-size: 1.08rem; line-height: 1.9; margin: 2px 0 6px; white-space: pre-wrap; }
+.dua-card.answered { background: var(--amber-soft); }
+.answer-note { font-style: italic; color: var(--muted); }
+
+/* ── Review ── */
+.review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.rv-stat { background: var(--mauve-soft); border-radius: 12px; padding: 8px; text-align: center; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rv-stat .rv-ic { font-size: 1.2rem; } .rv-stat b { font-size: 1.1rem; } .rv-stat small { color: var(--muted); font-size: .78rem; }
+.review-quotes { background: var(--sage-soft); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }
+.review-quotes p { margin: 4px 0; }
+.review-ins ul { margin: 4px 0; padding-inline-start: 20px; }

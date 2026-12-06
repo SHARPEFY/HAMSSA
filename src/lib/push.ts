@@ -3,8 +3,9 @@
 // The service worker opens the text on the device with the same key.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { occurrencesOn } from './agenda'
-import { addDays, toMin } from './dates'
-import { tzOffset } from './prayer'
+import { addDays, toMin, weekday } from './dates'
+import { fastingInfo } from './hijri'
+import { tzOffset, type PrayerTimes } from './prayer'
 import { seal } from './vault'
 import type { Store } from './store'
 import type { Row } from './tables'
@@ -41,10 +42,22 @@ export function toInstant(date: string, time: string, tz: string) {
   return new Date(ms).toISOString()
 }
 
-export interface PlannedPush { id: string; fire_at: string; tag: string; title: string; body: string }
+export interface PlannedPush { id: string; fire_at: string; tag: string; title: string; body: string; url?: string }
+
+const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+const hashStr = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h }
+
+/** Moments of answered prayer we remind about (only when the user has open duas): Friday's last hour, Arafah afternoon, iftar in Ramadan. */
+export function duaMoment(d: string, hijriOffset: number): 'friday' | 'arafah' | 'iftar' | null {
+  const f = fastingInfo(d, hijriOffset)
+  if (f.some(r => r.key === 'arafah')) return 'arafah'
+  if (f.some(r => r.key === 'ramadan')) return 'iftar'
+  if (weekday(d) === 5) return 'friday'
+  return null
+}
 
 /** Pure: which reminders should exist for the next `days` days. */
-export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string }): PlannedPush[] {
+export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string; duas?: Row[]; prayerTimes?: (date: string) => PrayerTimes | null; weekStartDay?: number }): PlannedPush[] {
   const { items, events, plans, progress, profile, today, now, t } = o
   const tz = profile.timezone || 'Africa/Algiers'
   const out: PlannedPush[] = []
@@ -69,6 +82,31 @@ export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progr
       const done = progress.some(p => !p.deleted_at && p.log_date === d)
       const fire = toInstant(d, time, tz)
       if (!done && !quiet(toMin(time)!) && new Date(fire) > now) out.push({ id: o.idFor('push-wird', d), fire_at: fire, tag: 'wird-' + d, title: '📗 ' + t('wird_reminder_title'), body: t('wird_reminder_body') })
+    }
+    // 🤲 dua journal: remind at a moment of answer, with one of the user's own open duas (rotating)
+    const open = (o.duas || []).filter(x => !x.deleted_at && x.category === 'dua' && !x.answered_at && x.remind !== false)
+    const moment = open.length && profile.notify_duas !== false ? duaMoment(d, Number(profile.hijri_offset || 0)) : null
+    if (moment) {
+      const pt = o.prayerTimes?.(d)
+      const maghrib = toMin(pt?.maghrib) ?? toMin('18:00')!
+      const min = Math.max(0, maghrib - (moment === 'iftar' ? 10 : 60))
+      const fire = toInstant(d, hhmm(min), tz)
+      if (!quiet(min) && new Date(fire) > now) {
+        const dua = open[hashStr(d) % open.length]
+        out.push({ id: o.idFor('push-dua', d), fire_at: fire, tag: 'dua-' + d, title: '🤲 ' + t('dua_time_' + moment), body: String(dua.text_ar).slice(0, 160), url: '/#/day/' + d + '/worship/duas' })
+      }
+    }
+    // 🌿 weekly / monthly review, at the end of the period
+    if (profile.notify_review !== false) {
+      const rt = profile.review_time || '20:00'
+      const fire = toInstant(d, rt, tz)
+      const monthEnd = addDays(d, 1).slice(0, 7) !== d.slice(0, 7)
+      const weekEnd = weekday(d) === ((o.weekStartDay ?? 6) + 6) % 7
+      if ((monthEnd || weekEnd) && !quiet(toMin(rt)!) && new Date(fire) > now) {
+        out.push(monthEnd
+          ? { id: o.idFor('push-review', 'month', d), fire_at: fire, tag: 'review-' + d, title: '🌿 ' + t('review_push_month'), body: t('review_push_body'), url: '/#/month/' + d }
+          : { id: o.idFor('push-review', 'week', d), fire_at: fire, tag: 'review-' + d, title: '🌿 ' + t('review_push_week'), body: t('review_push_body'), url: '/#/week/' + d })
+      }
     }
     if (o.wdata && profile.notify_whispers !== false) {
       const lang = o.lang || 'ar'
@@ -95,7 +133,7 @@ export async function syncPushJobs(sb: SupabaseClient, store: Store, dek: Crypto
   const stale = (existing || []).map((r: any) => r.id).filter((id: string) => !keep.has(id))
   if (stale.length) await sb.from('push_jobs').delete().in('id', stale)
   if (!plan.length) return
-  const rows = await Promise.all(plan.map(async p => ({ id: p.id, fire_at: p.fire_at, tag: p.tag, payload: await seal(dek, { title: p.title, body: p.body }, 'push:' + p.id) })))
+  const rows = await Promise.all(plan.map(async p => ({ id: p.id, fire_at: p.fire_at, tag: p.tag, payload: await seal(dek, { title: p.title, body: p.body, url: p.url }, 'push:' + p.id) })))
   const { error: e2 } = await sb.from('push_jobs').upsert(rows, { onConflict: 'id' })
   if (e2) throw e2
   void store

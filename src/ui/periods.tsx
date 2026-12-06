@@ -10,6 +10,7 @@ import { GratitudeQuick, MoodQuick, WhisperCard } from './hamasat'
 import { HealthQuick } from './health'
 import { MealsDay, MealsWeek } from './home'
 import { DuesList } from './budget'
+import { ReviewSummary } from './review'
 
 export function useAgenda() {
   const items = useRows('items')
@@ -101,6 +102,7 @@ export function MonthView() {
         <p className="muted small">{t('rate_method')}</p>
       </Card>
       <DuesList from={days[0]} to={days[days.length - 1]} />
+      <ReviewSummary days={days} type="month" />
       <PeriodNotes type="month" pkey={mk} fields={['review']} />
     </div>
     <h3 className="sec">{t('domains')}</h3>
@@ -143,6 +145,7 @@ export function WeekView() {
       </Card>
       <QuranTodayCard date={days[0]} weekDays={days} />
       <DuesList from={days[0]} to={days[6]} />
+      <ReviewSummary days={days} type="week" />
       <PeriodNotes type="week" pkey={wk} fields={['review']} />
     </div>
     <h3 className="sec">{t('domains')}</h3>
