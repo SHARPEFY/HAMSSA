@@ -246,6 +246,7 @@ export const AR: Dict = {
   ob_notifs: 'تذكيرات لطيفة', ob_notifs_text: 'همسة صباحية، وتذكير بمواعيدك وورد القرآن، ورسالة شكر في المساء. تصل مشفّرة حتى والتطبيق مغلق.', ob_notifs_later: 'يمكنك تفعيلها لاحقًا من الإعدادات.',
   ob_skip: 'تخطّي', ob_later: 'لاحقًا', ob_start: 'لنبدأ',
   test_push_btn: 'إرسال إشعار تجريبي', test_push_title: 'تجربة ناجحة', test_push_body: 'الإشعارات تعمل حتى والتطبيق مغلق 🌸', test_push_sent: 'أُرسل. أغلقي التطبيق وانتظري دقيقة', test_push_hint: 'اضغطي الزر ثم أغلقي التطبيق تمامًا. يصل الإشعار خلال دقيقة تقريبًا.',
+  dg_title: 'فحص الإشعارات (اضغطي هنا)', dg_standalone: 'مفتوح من أيقونة الشاشة الرئيسية', dg_supported: 'الجهاز يدعم الإشعارات', dg_permission: 'إذن الإشعارات', dg_sw: 'خدمة الخلفية تعمل', dg_sub: 'الهاتف مشترك في الإشعارات', dg_server: 'الاشتراك محفوظ في الخادم', dg_jobs: 'إشعارات مجدولة', dg_recheck: 'إعادة الفحص', dg_local: 'إشعار فوري من الهاتف', dg_local_body: 'هذا إشعار من الهاتف نفسه، دون الخادم',
   ...wd(['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']),
 }
 
@@ -477,6 +478,7 @@ export const FR: Dict = {
   ob_notifs: 'Des rappels doux', ob_notifs_text: 'Un murmure le matin, tes rendez-vous et ton wird, un message de gratitude le soir. Chiffrés, même app fermée.', ob_notifs_later: 'Tu pourras les activer plus tard dans les réglages.',
   ob_skip: 'Passer', ob_later: 'Plus tard', ob_start: 'Commencer',
   test_push_btn: 'Envoyer une notification test', test_push_title: 'Test réussi', test_push_body: 'Les notifications fonctionnent même app fermée 🌸', test_push_sent: 'Envoyée. Ferme l’app et attends une minute', test_push_hint: 'Appuie, puis ferme complètement l’app. La notification arrive en une minute environ.',
+  dg_title: 'Diagnostic des notifications (touche ici)', dg_standalone: 'Ouverte depuis l’icône de l’écran d’accueil', dg_supported: 'L’appareil gère les notifications', dg_permission: 'Autorisation des notifications', dg_sw: 'Service en arrière-plan actif', dg_sub: 'Téléphone abonné aux notifications', dg_server: 'Abonnement enregistré sur le serveur', dg_jobs: 'Notifications programmées', dg_recheck: 'Revérifier', dg_local: 'Notification immédiate du téléphone', dg_local_body: 'Notification envoyée par le téléphone lui-même, sans serveur',
   ...wd(['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']),
 }
 

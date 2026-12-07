@@ -337,3 +337,4 @@ li.tonight { font-weight: 700; color: var(--mauve); }
 .domain.more { border-style: dashed; }
 .layout-list { list-style: none; padding: 0; margin: 6px 0; } .layout-list li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .layout-list .icon-btn:disabled { opacity: .3; }
+.diag { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }

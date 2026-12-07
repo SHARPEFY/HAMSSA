@@ -175,16 +175,49 @@ export function PushToggle() {
       try {
         if (e.target.checked) { await enablePush(supabase()!, vapid); setProfile({ push_enabled: true }); toast(t('push_on')) }
         else { await disablePush(supabase()!); setProfile({ push_enabled: false }) }
-      } catch (err: any) { toast(String(err?.message) === 'denied' ? t('push_denied') : t('push_failed')) }
+      } catch (err: any) { toast(String(err?.message) === 'denied' ? t('push_denied') : t('push_failed') + ' — ' + String(err?.message || err)) }
       setBusy(false)
     }} /><b>{t('push_closed_label')}</b></label>
     <p className="muted small">{iosNeedsInstall ? t('push_ios_install') : !pushSupported() ? t('push_unsupported') : t('push_explain')}</p>
     {profile.push_enabled === true && <Btn disabled={busy} onClick={async () => {
       setBusy(true)
       try { const dek = getVaultKey(); if (!dek) throw new Error('locked'); await sendTestPush(supabase()!, vapid, dek, '🕊️ ' + t('test_push_title'), t('test_push_body')); toast(t('test_push_sent')) }
-      catch (err: any) { toast(String(err?.message) === 'denied' ? t('push_denied') : t('push_failed')) }
+      catch (err: any) { toast(String(err?.message) === 'denied' ? t('push_denied') : t('push_failed') + ' — ' + String(err?.message || err)) }
       setBusy(false)
     }}>🔔 {t('test_push_btn')}</Btn>}
     {profile.push_enabled === true && <p className="muted small">{t('test_push_hint')}</p>}
+    <PushDiagnostics />
   </div>
+}
+
+/** Plain check-list so the user can see (and screenshot) exactly which step is missing. */
+function PushDiagnostics() {
+  const { t } = useApp()
+  const [rows, setRows] = useState<{ k: string; ok: boolean; v?: string }[] | null>(null)
+  const run = async () => {
+    const out: { k: string; ok: boolean; v?: string }[] = []
+    out.push({ k: 'dg_standalone', ok: isStandalone() })
+    out.push({ k: 'dg_supported', ok: pushSupported() })
+    const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
+    out.push({ k: 'dg_permission', ok: perm === 'granted', v: perm })
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined
+    out.push({ k: 'dg_sw', ok: !!reg?.active })
+    const sub = await reg?.pushManager?.getSubscription().catch(() => null)
+    out.push({ k: 'dg_sub', ok: !!sub, v: sub ? new URL(sub.endpoint).host : undefined })
+    if (sub) {
+      const { data, error } = await supabase()!.from('push_subscriptions').select('endpoint').eq('endpoint', sub.endpoint)
+      out.push({ k: 'dg_server', ok: !error && !!data?.length, v: error?.message })
+    }
+    const { count } = await supabase()!.from('push_jobs').select('id', { count: 'exact', head: true }).is('sent_at', null)
+    out.push({ k: 'dg_jobs', ok: (count || 0) > 0, v: String(count ?? 0) })
+    setRows(out)
+  }
+  return <details className="diag" onToggle={e => (e.target as HTMLDetailsElement).open && run()}>
+    <summary className="small">🩺 {t('dg_title')}</summary>
+    {rows ? <ul className="simple small">{rows.map(r => <li key={r.k}>{r.ok ? '✅' : '❌'} {t(r.k)}{r.v ? ` (${r.v})` : ''}</li>)}</ul> : <p className="muted small">…</p>}
+    <div className="row wrap">
+      <Btn kind="ghost" onClick={run}>↻ {t('dg_recheck')}</Btn>
+      <Btn kind="ghost" onClick={async () => { try { const reg = await navigator.serviceWorker.ready; await reg.showNotification('🕊️ ' + t('test_push_title'), { body: t('dg_local_body'), icon: '/icon-192.png' }) } catch (e: any) { alert(String(e?.message || e)) } }}>📳 {t('dg_local')}</Btn>
+    </div>
+  </details>
 }

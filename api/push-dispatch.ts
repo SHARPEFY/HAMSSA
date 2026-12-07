@@ -19,7 +19,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 
 export async function POST(req: Request) {
   if (!SECRET || req.headers.get('x-push-secret') !== SECRET) { console.warn('push-dispatch: forbidden', { hasSecret: !!SECRET }); return new Response('forbidden', { status: 403 }) }
-  webpush.setVapidDetails('mailto:noreply@hamssa-navy.vercel.app', process.env.VITE_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!)
+  webpush.setVapidDetails('https://hamssa-navy.vercel.app', process.env.VITE_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!)
   const rows: { job_id: string; user_id: string; payload: string; tag: string | null; endpoint: string; p256dh: string; auth: string }[] =
     (await rpc('claim_due_push_jobs', { p_secret: SECRET })) || []
   let sent = 0, dropped = 0, failed = 0
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
       sent++
     } catch (e: any) {
       if (e?.statusCode === 404 || e?.statusCode === 410) { await rpc('drop_push_subscription', { p_secret: SECRET, p_endpoint: r.endpoint }); dropped++ }
-      else failed++
+      else { failed++; console.warn('push-failed', JSON.stringify({ host: new URL(r.endpoint).host, status: e?.statusCode, body: String(e?.body || e?.message || '').slice(0, 200) })) }
     }
   }))
   console.log('push-dispatch', JSON.stringify({ jobs: rows.length, sent, dropped, failed }))
