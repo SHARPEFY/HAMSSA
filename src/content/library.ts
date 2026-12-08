@@ -20,10 +20,19 @@ export const WHISPERS_FR = [
   'Sois douce avec toi-même.', 'Le repos fait partie du progrès.', 'Revenir, c’est déjà réussir.', 'Respire… tu es là, et c’est suffisant pour commencer.',
   'Choisis une seule chose importante, laisse le reste en paix.', 'Ta journée n’a pas besoin d’être parfaite pour être belle.', 'Tu es plus que ta liste de tâches.',
 ]
+/** One whisper per day: walks a fixed shuffled order, so no whisper repeats until all have been seen. */
+const ORDER: Record<number, number[]> = {}
+function order(n: number) {
+  if (ORDER[n]) return ORDER[n]
+  const a = Array.from({ length: n }, (_, i) => i); let seed = 20261208
+  for (let i = n - 1; i > 0; i--) { seed = (seed * 1103515245 + 12345) >>> 0; const j = seed % (i + 1); [a[i], a[j]] = [a[j], a[i]] }
+  return (ORDER[n] = a)
+}
 export function whisperOfDay(date: string, lang: 'ar' | 'fr') {
   const list = lang === 'fr' ? WHISPERS_FR : WHISPERS_AR
-  let h = 0; for (const c of date) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  return { index: h % list.length, text: list[h % list.length] }
+  const day = Math.floor(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86400000)
+  const index = order(list.length)[((day % list.length) + list.length) % list.length]
+  return { index, text: list[index] }
 }
 
 export const FEELINGS = [

@@ -1,7 +1,8 @@
 import { JournalScreen } from './journal'
 import { useState } from 'react'
-import { FEELINGS, LIBRARY_DISCLAIMER, PSY_LIBRARY, REFLECTION_QUESTIONS_AR, WHISPERS_AR, WHISPERS_FR, whisperOfDay } from '../content/library'
+import { FEELINGS, LIBRARY_DISCLAIMER, PSY_LIBRARY, REFLECTION_QUESTIONS_AR, whisperOfDay } from '../content/library'
 import { AutoText, Btn, Card, Chips, Empty, Field, Modal, fmtDate, keyId, useApp, useRows } from './core'
+import { addDays } from '../lib/dates'
 import { eveningWhisper, morningWhisper, type WhisperData } from '../lib/whispers'
 import { Attachments } from './attachments'
 
@@ -138,14 +139,17 @@ function Reflect() {
     return <Card key={i} title={q} icon="💭"><AutoText rows={3} value={e?.body || ''} onSave={v => store.save('journal_entries', { id, kind: 'reflection', body: v, question: q, entry_at: nav.date + 'T12:00:00Z' })} /></Card>
   })}</div>
 }
+/** One whisper a day — today's, the ones you received these last days, your favourites and your own words. No library. */
 function Whispers() {
-  const { t, lang, profile } = useApp()
+  const { t, lang, profile, nav, store } = useApp()
   const favs: string[] = profile.fav_whispers || []
-  const mine = useRows('journal_entries', r => r.kind === 'whisper' && r.body)
+  const mine = useRows('journal_entries', r => r.kind === 'whisper' && r.body).sort((a, b) => String(b.day).localeCompare(String(a.day)))
+  const past = Array.from({ length: 6 }, (_, i) => addDays(nav.date, -(i + 1))).map(d => ({ d, w: morningWhisper(whisperData(store, profile, t), d, lang, whisperOfDay(d, lang).text) }))
   return <div className="grid2">
+    <WhisperCard date={nav.date} />
+    <Card title={t('whispers_received')} icon="🕰️"><ul className="simple">{past.map(p => <li key={p.d}><small className="muted">{fmtDate(p.d, lang, { weekday: 'long', day: 'numeric', month: 'short' })}</small><br />«{p.w.text}»</li>)}</ul></Card>
     <Card title={t('favorites')} icon="💜">{favs.length ? <ul className="simple">{favs.map(f => <li key={f}>«{f}»</li>)}</ul> : <Empty>{t('no_favorites')}</Empty>}</Card>
-    <Card title={t('my_whispers')} icon="🕊️">{mine.length ? <ul className="simple">{mine.map(m => <li key={m.id}>{m.body}</li>)}</ul> : <Empty>—</Empty>}</Card>
-    <Card title={t('whisper_library')} icon="📚"><ul className="simple">{(lang === 'fr' ? WHISPERS_FR : WHISPERS_AR).map(w => <li key={w}>«{w}»</li>)}</ul></Card>
+    <Card title={t('my_whispers')} icon="🕊️">{mine.length ? <ul className="simple">{mine.map(m => <li key={m.id}><small className="muted">{m.day ? fmtDate(m.day, lang, { day: 'numeric', month: 'short' }) : ''}</small> {m.body}</li>)}</ul> : <Empty>—</Empty>}</Card>
   </div>
 }
 function Library() {

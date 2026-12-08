@@ -76,7 +76,7 @@ export const AR: Dict = {
   wird_reminder_title: 'وردك اليوم', wird_reminder_body: 'لم يكتمل وردك بعد. خطوة صغيرة تكفي.',
   // hamasat
   feeling_energy: 'الشعور والطاقة', energy: 'الطاقة', gratitude_today: 'امتنان اليوم', gratitude_placeholder: 'شيء صغير أنا ممتنة له…', whisper_today: 'همسة اليوم', favorite: 'مفضلة',
-  my_whisper_placeholder: 'همستي لنفسي اليوم…', h_mood: 'المشاعر', h_journal: 'اليوميات', h_gratitude: 'الامتنان', h_reflect: 'تأملات وأسئلة', h_whispers: 'الهمسات', h_library: 'المكتبة النفسية', h_needs: 'احتياجاتي والعودة إليّ',
+  my_whisper_placeholder: 'همستي لنفسي اليوم…', h_mood: 'المشاعر', h_journal: 'اليوميات', h_gratitude: 'الامتنان', h_reflect: 'تأملات وأسئلة', h_whispers: 'همسة اليوم', h_library: 'المكتبة النفسية', h_needs: 'احتياجاتي والعودة إليّ',
   f_calm: 'هادئة', f_happy: 'سعيدة', f_grateful: 'ممتنة', f_hopeful: 'متفائلة', f_loved: 'محبوبة', f_proud: 'فخورة', f_tired: 'متعبة', f_anxious: 'قلقة', f_sad: 'حزينة', f_angry: 'غاضبة',
   f_overwhelmed: 'مثقلة', f_lonely: 'وحيدة', f_confused: 'مشوشة', f_bored: 'ملل', f_motivated: 'متحمسة', f_peaceful: 'مطمئنة', add_custom_feeling: 'إضافة شعور مخصص', mood_history: 'سجل المشاعر',
   new_entry: 'تدوينة جديدة', new_gratitude: 'امتنان جديد', entry: 'تدوينة', gratitude: 'امتنان', journal_empty: 'لا تدوينات بعد. ابدئي بسطر واحد.', date_time: 'التاريخ والوقت',
@@ -1016,6 +1016,7 @@ export const AR: Dict = {
   pp_tip_mood: 'تقلّب المزاج في الأيام الأولى شائع. إن استمر الحزن أكثر من أسبوعين، تحدّثي مع طبيبتك.',
   wh_push_title: 'همسة لطيفة',
   wh_push_body: 'تذكير صغير لنفسك: جهّزي ما تحتاجينه لغد 🌸',
+  whispers_received: 'همسات الأيام الماضية',
   ...wd(['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']),
 }
 
@@ -1084,7 +1085,7 @@ export const FR: Dict = {
   tadabbur_note: 'Carnet de méditation', tadabbur_placeholder: 'Qu’est-ce qui t’a touchée dans ce verset ?', go_to: 'Aller à', surah_ayah: 'Sourate & verset', surah_index: 'Index des sourates',
   wird_reminder_title: 'Ton wird du jour', wird_reminder_body: 'Ton wird n’est pas terminé. Un petit pas suffit.',
   feeling_energy: 'Émotion & énergie', energy: 'Énergie', gratitude_today: 'Gratitude du jour', gratitude_placeholder: 'Une petite chose pour laquelle je suis reconnaissante…', whisper_today: 'Murmure du jour', favorite: 'Favori',
-  my_whisper_placeholder: 'Mon murmure à moi-même…', h_mood: 'Émotions', h_journal: 'Journal', h_gratitude: 'Gratitude', h_reflect: 'Réflexions', h_whispers: 'Murmures', h_library: 'Bibliothèque', h_needs: 'Mes besoins & retour à moi',
+  my_whisper_placeholder: 'Mon murmure à moi-même…', h_mood: 'Émotions', h_journal: 'Journal', h_gratitude: 'Gratitude', h_reflect: 'Réflexions', h_whispers: 'Murmure du jour', h_library: 'Bibliothèque', h_needs: 'Mes besoins & retour à moi',
   f_calm: 'Calme', f_happy: 'Heureuse', f_grateful: 'Reconnaissante', f_hopeful: 'Pleine d’espoir', f_loved: 'Aimée', f_proud: 'Fière', f_tired: 'Fatiguée', f_anxious: 'Anxieuse', f_sad: 'Triste', f_angry: 'En colère',
   f_overwhelmed: 'Débordée', f_lonely: 'Seule', f_confused: 'Confuse', f_bored: 'Ennui', f_motivated: 'Motivée', f_peaceful: 'Sereine', add_custom_feeling: 'Ajouter une émotion', mood_history: 'Historique',
   new_entry: 'Nouvelle entrée', new_gratitude: 'Nouvelle gratitude', entry: 'Entrée', gratitude: 'Gratitude', journal_empty: 'Aucune entrée. Commence par une ligne.', date_time: 'Date et heure',
@@ -2017,6 +2018,7 @@ export const FR: Dict = {
   pp_tip_mood: 'Les sautes d’humeur des premiers jours sont fréquentes ; si la tristesse dure plus de deux semaines, parles-en à ta médecin.',
   wh_push_title: 'Petit murmure',
   wh_push_body: 'Petit rappel pour toi : prépare ce dont tu auras besoin demain 🌸',
+  whispers_received: 'Murmures des jours passés',
   ...wd(['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']),
 }
 

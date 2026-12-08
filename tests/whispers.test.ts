@@ -41,3 +41,12 @@ describe('smart whispers (computed on device)', () => {
     expect(plan.find(p => p.id === 'push-whisper|2026-12-10')!.fire_at).toBe('2026-12-10T07:30:00.000Z')
   })
 })
+
+import { whisperOfDay, WHISPERS_AR } from '../src/content/library'
+import { addDays } from '../src/lib/dates'
+import { it as it3, expect as expect3 } from 'vitest'
+it3('one whisper per day, no repeat until all have been seen', () => {
+  const seen = new Set(Array.from({ length: WHISPERS_AR.length }, (_, i) => whisperOfDay(addDays('2026-12-08', i), 'ar').index))
+  expect3(seen.size).toBe(WHISPERS_AR.length)
+  expect3(whisperOfDay('2026-12-08', 'ar').text).toBe(whisperOfDay('2026-12-08', 'ar').text)
+})
