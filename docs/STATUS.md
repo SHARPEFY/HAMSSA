@@ -94,3 +94,6 @@ Aucune nouvelle table : les nouveaux enregistrements sont des `items` de type `n
 - **RDV médical intelligent** : choisir le soignant remplit titre, adresse, téléphone, trajet, prix et la liste « à emporter » selon le type (labo → à jeun, pédiatre → carnet de santé…) ; pour qui ; heure de départ ; questions au médecin ; **compte rendu** après la visite (diagnostic, consignes, ordonnance → médicaments, RDV de suivi créé, montant → budget, documents chiffrés) ; historique par personne.
 - **Carte médicale & urgence** par personne (groupe sanguin, allergies, maladies, contact d’urgence, assurance, médicaments) avec affichage en grand ; **vaccins** avec prochaine dose dans l’agenda.
 - Maison : **fiche maison** (urgences, wifi, références compteurs, assurance, bail, collecte, disjoncteur…), **compteurs** électricité/eau/gaz avec consommation par jour et variation, onglet artisans & services. Onglets défilants pour Santé/Maison/Enfants.
+
+## 2026-12-08 — Décision : application réservée aux femmes
+- Lancement « femmes uniquement » (positionnement clair). Préparation invisible pour une éventuelle édition hommes sous une autre marque : `AUDIENCE`, `AR_M`/`FR_M` (surcharges masculines, vides) et `isWomenEdition()` dans `src/ui/i18n.ts`. Rien ne change pour les utilisatrices.

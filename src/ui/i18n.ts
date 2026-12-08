@@ -1682,8 +1682,18 @@ export const FR: Dict = {
   ...wd(['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']),
 }
 
+// Audience: the app speaks to women (decision of 2026-12-08). A future men's edition (separate brand, same code)
+// only needs to fill these override dictionaries with the masculine forms of the strings that differ, and set
+// AUDIENCE = 'men'; sections that are women-specific (cycle, excused days) read `isWomenEdition()`.
+export type Audience = 'women' | 'men'
+export const AUDIENCE: Audience = 'women'
+export const isWomenEdition = () => AUDIENCE === 'women'
+export const AR_M: Partial<Dict> = {}
+export const FR_M: Partial<Dict> = {}
+
 export function tr(lang: Lang, k: string, vars?: Record<string, any>) {
-  let s = (lang === 'fr' ? FR[k] : AR[k]) ?? AR[k] ?? k
+  const male = (AUDIENCE as Audience) === 'men' ? (lang === 'fr' ? FR_M[k] : AR_M[k]) : undefined
+  let s = male ?? (lang === 'fr' ? FR[k] : AR[k]) ?? AR[k] ?? k
   if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, String(b))
   return s
 }

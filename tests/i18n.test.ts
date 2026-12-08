@@ -13,3 +13,10 @@ describe('i18n (acceptance 17)', () => {
     expect([...new Set(keys)].filter(k => !(k in AR))).toEqual([])
   })
 })
+
+import { AR as AR2, AR_M, FR_M, AUDIENCE } from '../src/ui/i18n'
+import { it as it2, expect as expect2 } from 'vitest'
+it2('women edition; masculine overrides (future) only override existing keys', () => {
+  expect2(AUDIENCE).toBe('women')
+  for (const k of [...Object.keys(AR_M), ...Object.keys(FR_M)]) expect2(k in AR2).toBe(true)
+})
