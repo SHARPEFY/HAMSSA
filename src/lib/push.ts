@@ -59,7 +59,7 @@ export function duaMoment(d: string, hijriOffset: number): 'friday' | 'arafah' |
 }
 
 /** Pure: which reminders should exist for the next `days` days. */
-export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string; duas?: Row[]; prayerTimes?: (date: string) => PrayerTimes | null; weekStartDay?: number; ramadan?: { hasLetter: (hYear: number) => boolean; zakatPaid: (hYear: number) => boolean }; capsules?: Row[]; life?: { dates: (YearlyDate & { personName?: string })[]; overdue: string[]; homework: Row[] } }): PlannedPush[] {
+export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string; duas?: Row[]; prayerTimes?: (date: string) => PrayerTimes | null; weekStartDay?: number; ramadan?: { hasLetter: (hYear: number) => boolean; zakatPaid: (hYear: number) => boolean }; capsules?: Row[]; repro?: { nextPeriod: string | null }; life?: { dates: (YearlyDate & { personName?: string })[]; overdue: string[]; homework: Row[] } }): PlannedPush[] {
   const { items, events, plans, progress, profile, today, now, t } = o
   const tz = profile.timezone || 'Africa/Algiers'
   const out: PlannedPush[] = []
@@ -129,6 +129,10 @@ export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progr
     if (o.life && profile.notify_homework !== false) {
       const hw = o.life.homework.filter(h => h.current_date_ === addDays(d, 1))
       if (hw.length) { const f = toInstant(d, '18:00', tz); if (!quiet(toMin('18:00')!) && new Date(f) > now) out.push({ id: o.idFor('push-hw', d), fire_at: f, tag: 'hw-' + d, title: '🎒 ' + t('kid_due_tomorrow'), body: hw.map(h => h.title).slice(0, 4).join('، '), url: '/#/day/' + d + '/kids' }) }
+    }
+    // 🌸 period expected tomorrow (opt-in, discreet wording on the lock screen)
+    if (o.repro?.nextPeriod && profile.notify_period === true && d === addDays(o.repro.nextPeriod, -1)) {
+      const f = toInstant(d, '20:00', tz); if (!quiet(toMin('20:00')!) && new Date(f) > now) out.push({ id: o.idFor('push-period', d), fire_at: f, tag: 'period-' + d, title: '🌸 ' + t('wh_push_title'), body: t('wh_push_body'), url: '/#/day/' + d + '/health/cycle' })
     }
     // 💌 time capsules open on their day
     for (const c of (o.capsules || []).filter(c => !c.deleted_at && c.template === 'capsule' && c.unlock_on === d)) {

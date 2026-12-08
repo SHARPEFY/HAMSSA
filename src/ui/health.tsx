@@ -1,9 +1,9 @@
+import { WomensHealth } from './womens'
 import { Appointments, Directory, HEALTH_CATS, MedicalCards } from './care'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { HEALTH_TEMPLATES } from '../content/library'
-import { addDays, diffDays } from '../lib/dates'
 import { occurrencesOn } from '../lib/agenda'
-import { Btn, Card, Chips, Empty, Field, Modal, fmtDate, keyId, useApp, useRows } from './core'
+import { Btn, Card, Empty, Field, Modal, fmtDate, keyId, useApp, useRows } from './core'
 import { ItemForm, OccRow } from './items'
 import { Attachments } from './attachments'
 
@@ -29,7 +29,7 @@ export function HealthQuick({ date }: { date: string }) {
   </Card>
 }
 
-const TABS = ['routine', 'appointments', 'team', 'card', 'meds', 'docs', 'symptoms', 'sport', 'cycle'] as const
+const TABS = ['routine', 'cycle', 'appointments', 'team', 'card', 'meds', 'docs', 'symptoms', 'sport'] as const
 export function HealthScreen() {
   const { t, nav, go } = useApp()
   const tab = (nav.sub || 'routine') as typeof TABS[number]
@@ -43,7 +43,7 @@ export function HealthScreen() {
     {tab === 'docs' && <Docs />}
     {tab === 'symptoms' && <Symptoms />}
     {tab === 'sport' && <Sport />}
-    {tab === 'cycle' && <Cycle />}
+    {tab === 'cycle' && <WomensHealth />}
   </div>
 }
 
@@ -127,33 +127,6 @@ function Sport() {
     <Card title={t('weight')} icon="⚖️">
       <div className="row"><input type="number" step={0.1} value={kg} onChange={e => setKg(e.target.value)} placeholder="kg" className="num" /><Btn onClick={() => { if (kg) store.save('health_logs', { id: keyId('weight', nav.date), log_date: nav.date, kind: 'weight', value: Number(kg) }); setKg('') }}>{t('add')}</Btn></div>
       <ul className="simple">{weights.slice(0, 12).map(l => <li key={l.id}>{l.log_date} — {l.value} kg</li>)}</ul>
-    </Card>
-  </div>
-}
-function Cycle() {
-  const { t, store, nav, profile, setProfile, lang } = useApp()
-  const days = useRows('cycle_days').filter(d => d.flow === 'period').map(d => d.log_date).sort()
-  const id = keyId('cycle', nav.date)
-  const cur = useRows('cycle_days', r => r.id === id)[0]
-  const starts = days.filter((d, i) => i === 0 || diffDays(days[i - 1], d) > 1)
-  const avg = useMemo(() => {
-    if (starts.length < 2) return null
-    const gaps = starts.slice(1).map((s, i) => diffDays(starts[i], s)).filter(g => g > 15 && g < 60)
-    return gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null
-  }, [starts.join()])
-  const next = avg && starts.length ? addDays(starts[starts.length - 1], avg) : null
-  const [sym, setSym] = useState('')
-  return <div className="grid2">
-    <Card title={`${t('cycle_day')} — ${fmtDate(nav.date, lang, { day: 'numeric', month: 'short' })}`} icon="🌙">
-      <Chips options={['period', 'spotting', 'none'] as const} value={cur?.flow || 'none'} onChange={v => store.save('cycle_days', { id, log_date: nav.date, flow: v, symptoms: cur?.symptoms || [] })} render={o => t('flow_' + o)} />
-      <div className="row mt"><input value={sym} onChange={e => setSym(e.target.value)} placeholder={t('symptom_placeholder')} /><Btn onClick={() => { if (sym) store.save('cycle_days', { id, log_date: nav.date, flow: cur?.flow || 'none', symptoms: [...(cur?.symptoms || []), sym] }); setSym('') }}>{t('add')}</Btn></div>
-      <div>{(cur?.symptoms || []).map((s: string) => <small key={s} className="tag">{s}</small>)}</div>
-    </Card>
-    <Card title={t('cycle_estimate')} icon="📅">
-      <p>{avg ? t('avg_cycle', { n: avg }) : t('need_two_cycles')}</p>
-      {next && <p><b>{t('next_estimated')}:</b> {fmtDate(next, lang)}</p>}
-      <p className="muted small">{t('cycle_disclaimer')}</p>
-      <label className="check"><input type="checkbox" checked={profile.cycle_worship_link === true} onChange={e => setProfile({ cycle_worship_link: e.target.checked })} />{t('link_cycle_worship')}</label>
     </Card>
   </div>
 }

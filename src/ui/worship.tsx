@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { ADHKAR, DEFAULT_SUNAN, DHIKR_CATEGORIES, FARD, type Dhikr } from '../content/adhkar'
 import { TAJWEED } from '../content/tajweed'
-import { addDays, weekday } from '../lib/dates'
+import { addDays, diffDays, weekday } from '../lib/dates'
 import { FAST_TYPES, fastingInfo, hijriLabel, qadaBalance, toHijri, upcomingFasts } from '../lib/hijri'
 import { LocationCard } from './location'
 // opened on demand → loaded on demand (smaller first load)
@@ -25,7 +25,11 @@ export function useExcused(date: string) {
   const cycle = useRows('cycle_days', r => r.log_date === date)[0]
   const manual = (profile.excuse_days || []).includes(date)
   const linked = profile.cycle_worship_link === true && cycle?.flow === 'period'
-  return manual || linked
+  // nifas: from the birth until she marks it ended (at most 40 days), when linked to worship
+  const r = profile.repro || {}
+  const nifas = profile.cycle_worship_link === true && profile.repro_mode === 'postpartum' && !!r.birth && date >= r.birth
+    && diffDays(r.birth, date) < 40 && (!r.nifas_end || date < r.nifas_end)
+  return manual || linked || nifas
 }
 
 export function usePrayerTimes(date: string) {

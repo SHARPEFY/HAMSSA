@@ -97,3 +97,11 @@ Aucune nouvelle table : les nouveaux enregistrements sont des `items` de type `n
 
 ## 2026-12-08 — Décision : application réservée aux femmes
 - Lancement « femmes uniquement » (positionnement clair). Préparation invisible pour une éventuelle édition hommes sous une autre marque : `AUDIENCE`, `AR_M`/`FR_M` (surcharges masculines, vides) et `isWomenEdition()` dans `src/ui/i18n.ts`. Rien ne change pour les utilisatrices.
+
+## 2026-12-08 — Santé féminine (`src/lib/repro.ts`, `src/ui/womens.tsx`)
+- 4 modes : **Cycle** · **Projet bébé** · **Enceinte** · **Après l’accouchement** (Santé → Santé féminine).
+- Cycle : journal du jour (flux + intensité, douleur, symptômes, glaire, température au réveil, test LH, rapport, notes), calendrier coloré (règles, règles prévues, fenêtre fertile, ovulation), statistiques (médiane, durée des règles, histogramme, irrégularité), ovulation = prochaines règles − 14 j, fenêtre −5…+1, confirmation par décalage thermique, retard de règles, signaux d’alerte, rappel discret la veille (opt-in).
+- Projet bébé : depuis quand, courbe de température, conseils (fenêtre, température, acide folique à demander, quand consulter), « test positif » → mode grossesse.
+- Grossesse : DPA (DDR + 280 j) ou inverse, semaine + jours, trimestre, date hégirienne, suivis habituels → RDV intelligent, compteur de mouvements (≥ 24 SA), minuteur de contractions avec règle 5-1-1 (≥ 34 SA, local), poids, valise de maternité, notes, signaux d’alerte, naissance (bébé ajouté à la famille) ou fin de grossesse (message doux).
+- Après l’accouchement : jour J+n, **nifas** (jusqu’à 40 j, « les saignements ont cessé ») lié à l’Adoration si activé (`useExcused`), allaitement (côté suivant, dernière tétée, nombre du jour), visite post-natale, conseils et signaux d’alerte.
+- Estimations uniquement, ni contraception ni diagnostic ; tout est chiffré et calculé sur l’appareil.

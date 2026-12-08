@@ -16,6 +16,7 @@ import { setVaultKey, getVaultKey } from './keyref'
 import { timesForProfile } from '../lib/prayer'
 import { needsOnboarding, Onboarding } from './onboarding'
 import { lifeForPush } from './lifepush'
+import { cycleStats, phaseOf } from '../lib/repro'
 import { planPushes, syncPushJobs } from '../lib/push'
 import { whisperData } from './hamasat'
 import { whisperOfDay } from '../content/library'
@@ -366,7 +367,7 @@ function usePushSync(ctx: Ctx) {
           duas: store.all('dhikr_items'), prayerTimes: d => timesForProfile(profile, d),
           ramadan: { hasLetter: y => !!store.get('journal_entries', keyId('ramadan-letter', String(y)))?.body?.trim(), zakatPaid: y => !!store.get('period_notes', keyId('period', 'month', 'R' + y))?.zakat?.paid_on },
           capsules: store.all('journal_entries').filter((e: any) => e.template === 'capsule'),
-          life: lifeForPush(store, today) })
+          life: lifeForPush(store, today), repro: { nextPeriod: phaseOf(today, cycleStats(store.all('cycle_days'), Number(profile.repro?.cycle_len || 0) || undefined), new Set(store.all('cycle_days').filter((c: any) => c.flow === 'period').map((c: any) => c.log_date))).nextPeriod } })
         await syncPushJobs(sb, store, dek, plan)
       } catch { /* retried on next change */ }
     }, 4000)

@@ -448,3 +448,20 @@ select.need { border-color: var(--danger); }
 .clinks { display: inline-flex; gap: 4px; flex-wrap: wrap; } .clinks a.btn { text-decoration: none; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); color: var(--text); background: var(--card); white-space: nowrap; }
 .appt { border-inline-start: 4px solid var(--sage); }
 .emergency p { display: flex; flex-direction: column; margin: 10px 0; } .emergency span { color: var(--muted); font-size: .85rem; } .emergency b { font-size: 1.5rem; line-height: 1.4; }
+
+/* ── women's health ── */
+.repro-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 4px; margin-bottom: 10px; }
+.repro-modes button { background: none; border: 0; border-radius: 12px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; color: var(--muted); min-width: 0; min-height: 50px; }
+.repro-modes button span { font-size: 1.2rem; } .repro-modes button small { font-size: .74rem; text-align: center; }
+.repro-modes button.on { background: #f6dbe3; color: var(--text); font-weight: 700; }
+.repro-today { background: linear-gradient(160deg, #fbeef2, var(--card)); } .repro-today.ph-period { background: linear-gradient(160deg, #f6d3dc, var(--card)); } .repro-today.ph-fertile, .repro-today.ph-ovulation { background: linear-gradient(160deg, #dff0e6, var(--card)); }
+.ccal .cc { background: none; border: 1px solid transparent; border-radius: 50%; aspect-ratio: 1; position: relative; color: var(--text); min-width: 0; }
+.ccal .cc.pp { background: #e7798f; color: #fff; } .ccal .cc.ppr { background: #f6d3dc; border: 1px dashed #e7798f; } .ccal .cc.fe { background: #dff0e6; } .ccal .cc.ov { background: #5f9e7c; color: #fff; }
+.ccal .cc.today { outline: 2px solid var(--mauve); }
+.ccal .dot { position: absolute; bottom: 2px; width: 5px; height: 5px; border-radius: 50%; } .dot.sp { background: #e7798f; inset-inline-start: 30%; } .dot.it { background: #c0546a; inset-inline-start: 46%; } .dot.lh { background: #5b7fc2; inset-inline-start: 62%; }
+i.lg.pp { background: #e7798f; } i.lg.ppr { background: #f6d3dc; } i.lg.fe { background: #dff0e6; } i.lg.ov { background: #5f9e7c; }
+.cyc-bars { display: flex; gap: 4px; align-items: flex-end; height: 80px; margin: 6px 0; } .cyc-bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; } .cyc-bars i { width: 70%; background: #e7798f; border-radius: 4px 4px 0 0; } .cyc-bars i.off { background: #d9954a; } .cyc-bars small { font-size: .7rem; color: var(--muted); }
+.preg-hero { background: linear-gradient(160deg, #fbeef2, #eef4fb); }
+.redflags { border-inline-start: 4px solid var(--danger); }
+.repro-today .rm-big, .preg-hero .rm-big { color: #b04a67; }
+.preg-hero .fc-bar { background: var(--line); }
