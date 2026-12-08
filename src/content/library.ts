@@ -74,7 +74,7 @@ export const HEALTH_TEMPLATES = [
 ]
 export const DOMAINS = [
   { k: 'worship', icon: '🕌' }, { k: 'hamasat', icon: '🌸' }, { k: 'health', icon: '🌿' }, { k: 'home', icon: '🏡' },
-  { k: 'family', icon: '👨‍👩‍👧' }, { k: 'budget', icon: '💰' }, { k: 'work', icon: '💼' }, { k: 'learning', icon: '📚' },
+  { k: 'family', icon: '👨‍👩‍👧' }, { k: 'kids', icon: '🧒' }, { k: 'budget', icon: '💰' }, { k: 'work', icon: '💼' }, { k: 'learning', icon: '📚' },
   { k: 'habits', icon: '🔁' }, { k: 'paths', icon: '🧭' },
 ] as const
 export type DomainKey = typeof DOMAINS[number]['k']

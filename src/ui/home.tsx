@@ -6,6 +6,7 @@ import { weekDays } from '../lib/dates'
 import type { Row } from '../lib/tables'
 import { Btn, Card, Chips, Empty, Field, Modal, fmtDate, keyId, useApp, useRows } from './core'
 import { OccRow } from './items'
+import { Assets, Hosting, LowStockBar, Zones } from './home2'
 
 const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 
@@ -42,12 +43,15 @@ export function MealsWeek({ days }: { days: string[] }) {
   </Card>
 }
 
-const TABS = ['routine', 'meals', 'recipes', 'shopping', 'pantry', 'maintenance'] as const
+const TABS = ['zones', 'routine', 'meals', 'recipes', 'shopping', 'pantry', 'assets', 'hosting', 'maintenance'] as const
 export function HomeScreen() {
   const { t, nav, go } = useApp()
-  const tab = (nav.sub || 'routine') as typeof TABS[number]
+  const tab = (nav.sub || 'zones') as typeof TABS[number]
   return <div>
     <Chips options={TABS} value={tab} onChange={v => go({ sub: v }, true)} render={o => t('hm_' + o)} />
+    {tab === 'zones' && <Zones />}
+    {tab === 'assets' && <Assets />}
+    {tab === 'hosting' && <Hosting />}
     {tab === 'routine' && <HouseRoutine />}
     {tab === 'meals' && <MealPlanner />}
     {tab === 'recipes' && <Recipes />}
@@ -168,6 +172,7 @@ function Shopping() {
   const items = useRows('shopping_items').sort((a, b) => Number(a.checked) - Number(b.checked))
   const [n, setN] = useState('')
   return <Card title={t('hm_shopping')} icon="🛒">
+    <LowStockBar />
     <div className="row"><input value={n} onChange={e => setN(e.target.value)} placeholder={t('item_name')} onKeyDown={e => { if (e.key === 'Enter' && n) { store.save('shopping_items', { name: n, checked: false, source: 'manual' }); setN('') } }} />
       <Btn kind="primary" onClick={() => { if (n) store.save('shopping_items', { name: n, checked: false, source: 'manual' }); setN('') }}>{t('add')}</Btn></div>
     {items.length ? <ul className="simple">{items.map(i => <li key={i.id} className={i.checked ? 'done' : ''}>
@@ -181,16 +186,17 @@ function Pantry() {
   const items = useRows('pantry_items')
   const [f, setF] = useState({ name: '', qty: '', unit: 'g' })
   return <Card title={t('hm_pantry')} icon="🫙">
+    <LowStockBar />
     <div className="row"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder={t('item_name')} /><input className="num" value={f.qty} onChange={e => setF({ ...f, qty: e.target.value })} placeholder="0" />
       <select value={f.unit} onChange={e => setF({ ...f, unit: e.target.value })}>{Object.keys(UNIT_LABEL).map(u => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}</select>
       <Btn onClick={() => { if (f.name) store.save('pantry_items', { name: f.name, qty: Number(f.qty) || 0, unit: f.unit }); setF({ name: '', qty: '', unit: 'g' }) }}>{t('add')}</Btn></div>
-    <ul className="simple">{items.map((i: Row) => <li key={i.id}>{i.name} — <input className="num" type="number" value={i.qty ?? 0} onChange={e => store.save('pantry_items', { id: i.id, qty: Number(e.target.value) })} /> {UNIT_LABEL[i.unit] || i.unit} <button className="link" onClick={() => store.remove('pantry_items', i.id)}>✕</button></li>)}</ul>
+    <ul className="simple">{items.map((i: Row) => <li key={i.id}>{i.name} — <input className="num" type="number" value={i.qty ?? 0} onChange={e => store.save('pantry_items', { id: i.id, qty: Number(e.target.value) })} /> {UNIT_LABEL[i.unit] || i.unit} <small className="muted">{t('min_qty')}</small><input className="num" type="number" value={i.min_qty ?? ''} onChange={e => store.save('pantry_items', { ...i, min_qty: e.target.value === '' ? null : Number(e.target.value) })} /> <button className="link" onClick={() => store.remove('pantry_items', i.id)}>✕</button></li>)}</ul>
     <p className="muted small">{t('pantry_note')}</p>
   </Card>
 }
 function Maintenance() {
   const { t, store, nav } = useApp()
-  const items = useRows('items', i => i.domain === 'home' && !i.recurrence)
+  const items = useRows('items', i => i.domain === 'home' && !i.recurrence && i.kind !== 'note')
   const [title, setTitle] = useState('')
   return <Card title={t('hm_maintenance')} icon="🔧">
     <div className="row"><input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('maintenance_task')} /><Btn kind="primary" onClick={() => { if (title) store.save('items', { kind: 'task', domain: 'home', title, current_date_: nav.date, original_date: nav.date }); setTitle('') }}>{t('add')}</Btn></div>

@@ -81,7 +81,7 @@ function Meds() {
 
 export function DomainItems({ domain, kind, personId }: { domain?: string; kind?: string; personId?: string }) {
   const { t, lang, nav } = useApp()
-  const items = useRows('items', i => (!domain || i.domain === domain) && (!kind || i.kind === kind) && (!personId || i.person_id === personId), [domain, kind, personId])
+  const items = useRows('items', i => i.kind !== 'note' && (!domain || i.domain === domain) && (!kind || i.kind === kind) && (!personId || i.person_id === personId), [domain, kind, personId])
   const [edit, setEdit] = useState<any>(null)
   const sorted = [...items].sort((a, b) => (a.current_date_ || '9').localeCompare(b.current_date_ || '9'))
   return <Card title={t(kind ? 'kind_' + kind : 'items')} icon="📋" action={<Btn kind="ghost" onClick={() => setEdit({ domain: domain || 'general', kind: kind || 'task', person_id: personId, current_date_: nav.date })}>＋</Btn>}>

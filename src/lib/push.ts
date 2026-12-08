@@ -6,6 +6,7 @@ import { occurrencesOn } from './agenda'
 import { addDays, toMin, weekday } from './dates'
 import { fastingInfo } from './hijri'
 import { oddNights, ramadanInfo } from './ramadan'
+import { nextOccurrence, type YearlyDate } from './life'
 import { tzOffset, type PrayerTimes } from './prayer'
 import { seal } from './vault'
 import type { Store } from './store'
@@ -58,7 +59,7 @@ export function duaMoment(d: string, hijriOffset: number): 'friday' | 'arafah' |
 }
 
 /** Pure: which reminders should exist for the next `days` days. */
-export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string; duas?: Row[]; prayerTimes?: (date: string) => PrayerTimes | null; weekStartDay?: number; ramadan?: { hasLetter: (hYear: number) => boolean; zakatPaid: (hYear: number) => boolean }; capsules?: Row[] }): PlannedPush[] {
+export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string; duas?: Row[]; prayerTimes?: (date: string) => PrayerTimes | null; weekStartDay?: number; ramadan?: { hasLetter: (hYear: number) => boolean; zakatPaid: (hYear: number) => boolean }; capsules?: Row[]; life?: { dates: (YearlyDate & { personName?: string })[]; overdue: string[]; homework: Row[] } }): PlannedPush[] {
   const { items, events, plans, progress, profile, today, now, t } = o
   const tz = profile.timezone || 'Africa/Algiers'
   const out: PlannedPush[] = []
@@ -111,6 +112,23 @@ export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progr
       if (night && profile.notify_qadr !== false) at(toMin(pt?.isha) ?? toMin('20:30')!, 'push-qadr', '✨ ' + t('rm_qadr_title', { n: night.n }), t('rm_qadr_body'), url)
       if (ri.phase === 'ramadan' && ri.day === 27 && profile.notify_zakat !== false && !o.ramadan?.zakatPaid(ri.hYear)) at(toMin('12:00')!, 'push-zakat', '🌾 ' + t('rm_zakat_title'), t('rm_zakat_body'), url)
       if (d === ri.eid && o.ramadan?.hasLetter(ri.hYear)) at(toMin('09:00')!, 'push-letter', '💌 ' + t('rm_letter_push_title'), t('rm_letter_push_body'), url)
+    }
+    // 🎈 family dates (Gregorian or Hijri): the evening before and the morning of
+    if (o.life && profile.notify_family !== false) {
+      const hoff = Number(profile.hijri_offset || 0)
+      for (const y of o.life.dates) {
+        const next = nextOccurrence(y, d, hoff)
+        const who = y.personName ? y.personName + ' — ' : ''
+        if (next === d) { const f = toInstant(d, '09:00', tz); if (new Date(f) > now) out.push({ id: o.idFor('push-ydate', y.id, d), fire_at: f, tag: 'ydate-' + y.id.slice(0, 8), title: '🎈 ' + t('fam_today_is'), body: who + y.title, url: '/#/day/' + d + '/family' }) }
+        if (next === addDays(d, 1)) { const f = toInstant(d, '19:00', tz); if (!quiet(toMin('19:00')!) && new Date(f) > now) out.push({ id: o.idFor('push-ydate-eve', y.id, d), fire_at: f, tag: 'ydate-' + y.id.slice(0, 8), title: '🎈 ' + t('fam_tomorrow_is'), body: who + y.title, url: '/#/day/' + d + '/family' }) }
+      }
+      // 🤍 who is waiting for your call (today only — it changes as soon as you log a contact)
+      if (d === today && o.life.overdue.length) { const f = toInstant(d, '18:30', tz); if (!quiet(toMin('18:30')!) && new Date(f) > now) out.push({ id: o.idFor('push-silah', d), fire_at: f, tag: 'silah-' + d, title: '🤍 ' + t('fam_waiting'), body: o.life.overdue.slice(0, 4).join('، '), url: '/#/day/' + d + '/family' }) }
+    }
+    // 🎒 homework due tomorrow
+    if (o.life && profile.notify_homework !== false) {
+      const hw = o.life.homework.filter(h => h.current_date_ === addDays(d, 1))
+      if (hw.length) { const f = toInstant(d, '18:00', tz); if (!quiet(toMin('18:00')!) && new Date(f) > now) out.push({ id: o.idFor('push-hw', d), fire_at: f, tag: 'hw-' + d, title: '🎒 ' + t('kid_due_tomorrow'), body: hw.map(h => h.title).slice(0, 4).join('، '), url: '/#/day/' + d + '/kids' }) }
     }
     // 💌 time capsules open on their day
     for (const c of (o.capsules || []).filter(c => !c.deleted_at && c.template === 'capsule' && c.unlock_on === d)) {

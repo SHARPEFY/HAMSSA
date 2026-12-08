@@ -3,6 +3,8 @@ const FamilyScreen = lazy(() => import('./family').then(m => ({ default: m.Famil
 const PathsScreen = lazy(() => import('./paths').then(m => ({ default: m.PathsScreen })))
 const GenericDomain = lazy(() => import('./paths').then(m => ({ default: m.GenericDomain })))
 const YearView = lazy(() => import('./balance').then(m => ({ default: m.YearView })))
+const WorkStudyScreen = lazy(() => import('./work').then(m => ({ default: m.WorkStudyScreen })))
+const KidsScreen = lazy(() => import('./kids').then(m => ({ default: m.KidsScreen })))
 const Settings = lazy(() => import('./settings').then(m => ({ default: m.Settings })))
 import { LocalTestBackend, SupabaseBackend } from '../lib/backend'
 import { Store } from '../lib/store'
@@ -13,6 +15,7 @@ import { VaultGate, rememberTypedPassword } from './vaultgate'
 import { setVaultKey, getVaultKey } from './keyref'
 import { timesForProfile } from '../lib/prayer'
 import { needsOnboarding, Onboarding } from './onboarding'
+import { lifeForPush } from './lifepush'
 import { planPushes, syncPushJobs } from '../lib/push'
 import { whisperData } from './hamasat'
 import { whisperOfDay } from '../content/library'
@@ -299,7 +302,9 @@ function DomainRouter({ domain }: { domain: string }) {
     case 'family': return <FamilyScreen />
     case 'budget': return <BudgetScreen />
     case 'paths': return <PathsScreen />
-    case 'work': case 'learning': case 'habits': return <GenericDomain domain={domain} />
+    case 'work': case 'learning': return <WorkStudyScreen domain={domain} />
+    case 'kids': return <KidsScreen />
+    case 'habits': return <GenericDomain domain={domain} />
     default: return <DayView />
   }
 }
@@ -360,7 +365,8 @@ function usePushSync(ctx: Ctx) {
           wdata: whisperData(store, profile, t), lang: ctx.lang, fallback: d => whisperOfDay(d, ctx.lang).text,
           duas: store.all('dhikr_items'), prayerTimes: d => timesForProfile(profile, d),
           ramadan: { hasLetter: y => !!store.get('journal_entries', keyId('ramadan-letter', String(y)))?.body?.trim(), zakatPaid: y => !!store.get('period_notes', keyId('period', 'month', 'R' + y))?.zakat?.paid_on },
-          capsules: store.all('journal_entries').filter((e: any) => e.template === 'capsule') })
+          capsules: store.all('journal_entries').filter((e: any) => e.template === 'capsule'),
+          life: lifeForPush(store, today) })
         await syncPushJobs(sb, store, dek, plan)
       } catch { /* retried on next change */ }
     }, 4000)
