@@ -114,3 +114,27 @@ export const daysLeft = (d: string | undefined, today: string) => (d ? diffDays(
 /** [[Title]] links inside a note body. */
 export const noteLinks = (body: string) => [...String(body || '').matchAll(/\[\[([^\]]{1,80})\]\]/g)].map(m => m[1].trim())
 export const backlinks = (title: string, notes: Row[]) => notes.filter(n => !n.deleted_at && noteLinks(n.body).some(l => l.toLowerCase() === String(title).toLowerCase()))
+
+// ───────────── project health (never let a deadline surprise you) ─────────────
+export type Health = 'done' | 'on_track' | 'at_risk' | 'late' | 'no_plan' | 'idle'
+/**
+ * on_track / at_risk by comparing real progress (done tasks) with time elapsed between start and deadline;
+ * late if the deadline passed; no_plan if it has a deadline but no tasks; idle if active with no activity for 14 days.
+ */
+export function projectHealth(p: Row, tasks: Row[], today: string, lastActivity?: string | null): { h: Health; progress: number; expected: number | null } {
+  const live = tasks.filter(t => !t.deleted_at && t.status !== 'cancelled')
+  const done = live.filter(t => t.status === 'done').length
+  const progress = live.length ? done / live.length : 0
+  if (p.status === 'done') return { h: 'done', progress: 1, expected: null }
+  if (p.deadline && today > p.deadline) return { h: 'late', progress, expected: 1 }
+  if (p.deadline && !live.length) return { h: 'no_plan', progress, expected: null }
+  let expected: number | null = null
+  if (p.deadline) {
+    const start = p.start || String(p.created_at || today).slice(0, 10)
+    const total = Math.max(1, diffDays(start, p.deadline)), gone = Math.max(0, diffDays(start, today))
+    expected = Math.min(1, gone / total)
+    if (progress + 0.15 < expected) return { h: 'at_risk', progress, expected }
+  }
+  if (p.status === 'active' && lastActivity && diffDays(lastActivity, today) > 14) return { h: 'idle', progress, expected }
+  return { h: 'on_track', progress, expected }
+}

@@ -8,5 +8,5 @@ export function useRecs(rec: string, filter?: (r: Row) => boolean, deps: any[] =
 }
 export function useSaveRec() {
   const { store } = useApp()
-  return (rec: string, row: Record<string, any>) => store.save('items', { kind: 'note', domain: row.domain || 'general', title: row.title || rec, ...row, rec })
+  return (rec: string, row: Record<string, any>) => store.save('items', { domain: row.domain || 'general', title: row.title || rec, ...row, kind: 'note', rec })
 }
