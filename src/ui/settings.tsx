@@ -10,7 +10,7 @@ import { getVaultKey } from './keyref'
 import { MfaSettings } from './security'
 import { LocationCard } from './location'
 import { supabase, getConfig } from '../lib/sb'
-import { disablePush, enablePush, isStandalone, pushSupported, sendTestPush } from '../lib/push'
+import { disablePush, enablePush, isStandalone, pushSupported } from '../lib/push'
 import { ConflictsPanel } from './views'
 
 /** ICS export (one-time file). Continuous Apple Calendar sync needs a subscribed feed URL — not implemented yet (see docs). */
@@ -179,45 +179,65 @@ export function PushToggle() {
       setBusy(false)
     }} /><b>{t('push_closed_label')}</b></label>
     <p className="muted small">{iosNeedsInstall ? t('push_ios_install') : !pushSupported() ? t('push_unsupported') : t('push_explain')}</p>
-    {profile.push_enabled === true && <Btn disabled={busy} onClick={async () => {
-      setBusy(true)
-      try { const dek = getVaultKey(); if (!dek) throw new Error('locked'); await sendTestPush(supabase()!, vapid, dek, '🕊️ ' + t('test_push_title'), t('test_push_body')); toast(t('test_push_sent')) }
-      catch (err: any) { toast(String(err?.message) === 'denied' ? t('push_denied') : t('push_failed') + ' — ' + String(err?.message || err)) }
-      setBusy(false)
-    }}>🔔 {t('test_push_btn')}</Btn>}
-    {profile.push_enabled === true && <p className="muted small">{t('test_push_hint')}</p>}
-    <PushDiagnostics />
+    <PushWizard vapid={vapid} />
   </div>
 }
 
-/** Plain check-list so the user can see (and screenshot) exactly which step is missing. */
-function PushDiagnostics() {
-  const { t } = useApp()
-  const [rows, setRows] = useState<{ k: string; ok: boolean; v?: string }[] | null>(null)
+/** Step-by-step notification test: each step shows ✅/❌ with what to do, then waits for the server to send. */
+type Step = { k: string; ok: boolean | null; v?: string }
+function PushWizard({ vapid }: { vapid: string }) {
+  const { t, profile, setProfile } = useApp()
+  const [steps, setSteps] = useState<Step[] | null>(null)
+  const [busy, setBusy] = useState(false)
   const run = async () => {
-    const out: { k: string; ok: boolean; v?: string }[] = []
-    out.push({ k: 'dg_standalone', ok: isStandalone() })
-    out.push({ k: 'dg_supported', ok: pushSupported() })
-    const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
-    out.push({ k: 'dg_permission', ok: perm === 'granted', v: perm })
-    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined
-    out.push({ k: 'dg_sw', ok: !!reg?.active })
-    const sub = await reg?.pushManager?.getSubscription().catch(() => null)
-    out.push({ k: 'dg_sub', ok: !!sub, v: sub ? new URL(sub.endpoint).host : undefined })
-    if (sub) {
-      const { data, error } = await supabase()!.from('push_subscriptions').select('endpoint').eq('endpoint', sub.endpoint)
-      out.push({ k: 'dg_server', ok: !error && !!data?.length, v: error?.message })
-    }
-    const { count } = await supabase()!.from('push_jobs').select('id', { count: 'exact', head: true }).is('sent_at', null)
-    out.push({ k: 'dg_jobs', ok: (count || 0) > 0, v: String(count ?? 0) })
-    setRows(out)
+    setBusy(true)
+    const out: Step[] = []
+    const push = (st: Step) => { out.push(st); setSteps([...out]) }
+    const fail = (k: string, v?: string) => { push({ k, ok: false, v }); setBusy(false) }
+    try {
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+      if (ios && !isStandalone()) return fail('pw_standalone')
+      push({ k: 'pw_standalone', ok: true })
+      if (!pushSupported()) return fail('pw_supported')
+      let perm = Notification.permission
+      if (perm === 'default') perm = await Notification.requestPermission()
+      if (perm !== 'granted') return fail('pw_permission', perm)
+      push({ k: 'pw_permission', ok: true })
+      const reg = await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready
+      push({ k: 'pw_sw', ok: true })
+      let sub = await reg.pushManager.getSubscription()
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(vapid) as BufferSource })
+      const j = sub.toJSON() as any
+      push({ k: 'pw_sub', ok: true, v: new URL(j.endpoint).host })
+      const sb = supabase()!
+      const up = await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' })
+      if (up.error) return fail('pw_server_sub', up.error.message)
+      const chk = await sb.from('push_subscriptions').select('endpoint').eq('endpoint', j.endpoint)
+      if (chk.error || !chk.data?.length) return fail('pw_server_sub', chk.error?.message || 'not visible')
+      push({ k: 'pw_server_sub', ok: true })
+      if (profile.push_enabled !== true) setProfile({ push_enabled: true })
+      const dek = getVaultKey(); if (!dek) return fail('pw_vault')
+      const id = crypto.randomUUID()
+      const payload = await seal(dek, { title: '🕊️ ' + t('test_push_title'), body: t('test_push_body'), url: '/#/day' }, 'push:' + id)
+      const ins = await sb.from('push_jobs').insert({ id, fire_at: new Date().toISOString(), tag: 'test', payload })
+      if (ins.error) return fail('pw_job', ins.error.message)
+      push({ k: 'pw_job', ok: true })
+      push({ k: 'pw_wait', ok: null })
+      for (let i = 0; i < 18; i++) {
+        await new Promise(r => setTimeout(r, 5000))
+        const q = await sb.from('push_jobs').select('sent_at').eq('id', id).maybeSingle()
+        if (q.data?.sent_at) { out.pop(); push({ k: 'pw_sent', ok: true }); setBusy(false); return }
+      }
+      out.pop(); fail('pw_sent', 'timeout')
+    } catch (e: any) { fail('pw_error', String(e?.message || e)) }
   }
-  return <details className="diag" onToggle={e => (e.target as HTMLDetailsElement).open && run()}>
-    <summary className="small">🩺 {t('dg_title')}</summary>
-    {rows ? <ul className="simple small">{rows.map(r => <li key={r.k}>{r.ok ? '✅' : '❌'} {t(r.k)}{r.v ? ` (${r.v})` : ''}</li>)}</ul> : <p className="muted small">…</p>}
-    <div className="row wrap">
-      <Btn kind="ghost" onClick={run}>↻ {t('dg_recheck')}</Btn>
-      <Btn kind="ghost" onClick={async () => { try { const reg = await navigator.serviceWorker.ready; await reg.showNotification('🕊️ ' + t('test_push_title'), { body: t('dg_local_body'), icon: '/icon-192.png' }) } catch (e: any) { alert(String(e?.message || e)) } }}>📳 {t('dg_local')}</Btn>
-    </div>
-  </details>
+  const last = steps?.[steps.length - 1]
+  return <div className="pw">
+    <Btn kind="primary" disabled={busy} onClick={run}>🔔 {t('pw_start')}</Btn>
+    {steps && <ul className="simple small pw-steps">{steps.map((s, i) => <li key={i}>{s.ok === null ? '⏳' : s.ok ? '✅' : '❌'} {t(s.k + (s.ok === false ? '_fail' : ''))}{s.v ? <small className="muted"> ({s.v})</small> : null}</li>)}</ul>}
+    {last?.ok === true && last.k === 'pw_sent' && <p className="info-box small">{t('pw_done_hint')}</p>}
+    {last?.ok === false && <p className="warn-box small">{t(last.k + '_fix')}</p>}
+    <Btn kind="ghost" onClick={async () => { try { const reg = await navigator.serviceWorker.ready; await reg.showNotification('🕊️ ' + t('test_push_title'), { body: t('dg_local_body'), icon: '/icon-192.png' }) } catch (e: any) { alert(String(e?.message || e)) } }}>📳 {t('dg_local')}</Btn>
+  </div>
 }
+const b64 = (s: string) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)) }
