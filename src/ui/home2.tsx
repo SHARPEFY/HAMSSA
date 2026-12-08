@@ -2,7 +2,7 @@
 // (warranties, service), hosting planner, and pantry minimums → shopping list.
 import { useState } from 'react'
 import { addDays, addMonths } from '../lib/dates'
-import { choreShare, freshness, lowStock, powerClean, warrantyLeft } from '../lib/life'
+import { choreShare, consumption, freshness, lowStock, powerClean, warrantyLeft } from '../lib/life'
 import type { Row } from '../lib/tables'
 import { AutoText, Btn, Card, Empty, Field, Modal, fmtDate, keyId, useApp, useRows } from './core'
 import { Attachments } from './attachments'
@@ -138,4 +138,34 @@ export function LowStockBar() {
   const lows = lowStock(pantry, shopping)
   if (!lows.length) return null
   return <p className="warn-box small">🫙 {t('low_stock', { n: lows.length })}: {lows.map(l => l.name).join('، ')} <Btn kind="ghost" onClick={() => lows.forEach(l => store.save('shopping_items', { id: keyId('shop', 'low', l.id), name: l.name, unit: l.unit, checked: false, source: 'low', deleted_at: null }))}>🛒 {t('add_to_shopping')}</Btn></p>
+}
+
+// ───────────── home info card + meter readings ─────────────
+const INFO_FIELDS = ['hi_address', 'hi_emergency', 'hi_wifi', 'hi_electric_ref', 'hi_water_ref', 'hi_gas_ref', 'hi_insurance', 'hi_lease', 'hi_trash', 'hi_notes'] as const
+export function HomeInfo() {
+  const { t, profile, setProfile } = useApp()
+  const info: Record<string, string> = profile.home_info || {}
+  const set = (k: string, v: string) => setProfile({ home_info: { ...info, [k]: v } })
+  return <Card title={t('hi_title')} icon="🏠">
+    {INFO_FIELDS.map(k => <label key={k}>{t(k)}<AutoText rows={k === 'hi_notes' || k === 'hi_emergency' ? 2 : 1} value={info[k] || ''} placeholder={t(k + '_ph')} onSave={v => set(k, v)} /></label>)}
+    <p className="muted small">🔒 {t('hi_private')}</p>
+  </Card>
+}
+const METERS = [['electricity', '⚡', 'kWh'], ['water', '💧', 'm³'], ['gas', '🔥', 'm³']] as const
+export function Meters() {
+  const { t, today, lang } = useApp()
+  const save = useSaveRec()
+  const all = useRecs('meter')
+  const [v, setV] = useState<Record<string, string>>({})
+  return <div className="grid2">{METERS.map(([k, ic, unit]) => {
+    const rs = all.filter(r => r.meter === k).map(r => ({ id: r.id, date: r.current_date_ as string, value: Number(r.value) })).sort((a, b) => a.date.localeCompare(b.date))
+    const cons = consumption(rs)
+    const last = cons[cons.length - 1], prev = cons[cons.length - 2]
+    return <Card key={k} title={t('mt_' + k)} icon={ic}>
+      <div className="row"><input type="number" className="num" value={v[k] || ''} onChange={e => setV({ ...v, [k]: e.target.value })} placeholder={unit} /><Btn onClick={() => { if (v[k]) { save('meter', { domain: 'home', title: k, meter: k, value: Number(v[k]), current_date_: today }); setV({ ...v, [k]: '' }) } }}>＋</Btn></div>
+      {last && <p>{t('mt_per_day', { n: last.perDay, u: unit })}{prev ? <small className={last.perDay > prev.perDay ? 'warn' : 'pos'}> {last.perDay > prev.perDay ? '▲' : '▼'} {Math.abs(Math.round(((last.perDay - prev.perDay) / (prev.perDay || 1)) * 100))}%</small> : null}</p>}
+      <ul className="simple small">{[...rs].reverse().slice(0, 5).map(r => <li key={r.id}>{fmtDate(r.date, lang, { day: 'numeric', month: 'short', year: 'numeric' })} — {r.value} {unit} <DeleteRec id={r.id} onDone={() => {}} /></li>)}</ul>
+      {rs.length < 2 && <p className="muted small">{t('mt_hint')}</p>}
+    </Card>
+  })}</div>
 }

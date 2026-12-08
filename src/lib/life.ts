@@ -68,3 +68,34 @@ export function choreShare(log: Row[], from: string) {
 export const lowStock = (pantry: Row[], shopping: Row[]) => pantry.filter(p => !p.deleted_at && p.min_qty != null && Number(p.qty || 0) <= Number(p.min_qty) && !shopping.some(s => !s.deleted_at && !s.checked && String(s.name).trim() === String(p.name).trim()))
 /** Days until a warranty ends (negative = expired). */
 export const warrantyLeft = (a: Row, today: string) => (a.warranty_until ? diffDays(today, a.warranty_until) : null)
+
+// ───────────── directory & appointments ─────────────
+/** Maps link for an address (Apple Maps on iPhone/iPad/Mac, Google Maps elsewhere). */
+export function mapsUrl(address: string, apple = false) {
+  const q = encodeURIComponent(address.trim())
+  return apple ? `https://maps.apple.com/?q=${q}` : `https://www.google.com/maps/search/?api=1&query=${q}`
+}
+/** Phone link with spaces/dashes removed. */
+export const telUrl = (phone: string) => 'tel:' + String(phone).replace(/[^\d+]/g, '')
+/** What to bring, by kind of care (the user can tick, add or remove). */
+export const BRING: Record<string, string[]> = {
+  doctor: ['br_id', 'br_insurance', 'br_meds_list', 'br_previous', 'br_questions'],
+  specialist: ['br_id', 'br_insurance', 'br_referral', 'br_previous', 'br_meds_list', 'br_questions'],
+  dentist: ['br_id', 'br_insurance', 'br_xray'],
+  lab: ['br_id', 'br_insurance', 'br_prescription', 'br_fasting'],
+  imaging: ['br_id', 'br_insurance', 'br_prescription', 'br_previous_images'],
+  hospital: ['br_id', 'br_insurance', 'br_previous', 'br_meds_list', 'br_comfort'],
+  pediatrician: ['br_health_book', 'br_insurance', 'br_previous', 'br_questions', 'br_kid_comfort'],
+}
+/** Time to leave = start − travel − margin (10 min). */
+export function leaveAt(start: string | null | undefined, travelMin: number | null | undefined) {
+  if (!start || !travelMin) return null
+  const [h, m] = start.split(':').map(Number); let x = h * 60 + m - Number(travelMin) - 10
+  x = (x + 1440) % 1440
+  return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`
+}
+/** Consumption between consecutive meter readings (per day, to compare periods of different length). */
+export function consumption(readings: { date: string; value: number }[]) {
+  const r = [...readings].sort((a, b) => a.date.localeCompare(b.date))
+  return r.slice(1).map((x, i) => { const days = Math.max(1, diffDays(r[i].date, x.date)); const used = x.value - r[i].value; return { from: r[i].date, to: x.date, used, perDay: Math.round((used / days) * 100) / 100 } })
+}

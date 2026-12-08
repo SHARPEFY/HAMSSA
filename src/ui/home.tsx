@@ -6,7 +6,8 @@ import { weekDays } from '../lib/dates'
 import type { Row } from '../lib/tables'
 import { Btn, Card, Chips, Empty, Field, Modal, fmtDate, keyId, useApp, useRows } from './core'
 import { OccRow } from './items'
-import { Assets, Hosting, LowStockBar, Zones } from './home2'
+import { Assets, HomeInfo, Hosting, LowStockBar, Meters, Zones } from './home2'
+import { Directory, HOME_CATS } from './care'
 
 const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 
@@ -43,15 +44,18 @@ export function MealsWeek({ days }: { days: string[] }) {
   </Card>
 }
 
-const TABS = ['zones', 'routine', 'meals', 'recipes', 'shopping', 'pantry', 'assets', 'hosting', 'maintenance'] as const
+const TABS = ['zones', 'routine', 'meals', 'recipes', 'shopping', 'pantry', 'assets', 'providers', 'meters', 'info', 'hosting', 'maintenance'] as const
 export function HomeScreen() {
   const { t, nav, go } = useApp()
   const tab = (nav.sub || 'zones') as typeof TABS[number]
   return <div>
-    <Chips options={TABS} value={tab} onChange={v => go({ sub: v }, true)} render={o => t('hm_' + o)} />
+    <div className="ws-tabs">{TABS.map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k }, true)}>{t('hm_' + k)}</button>)}</div>
     {tab === 'zones' && <Zones />}
     {tab === 'assets' && <Assets />}
     {tab === 'hosting' && <Hosting />}
+    {tab === 'providers' && <Directory cats={HOME_CATS} title={t('hm_providers')} icon="🧰" />}
+    {tab === 'meters' && <Meters />}
+    {tab === 'info' && <HomeInfo />}
     {tab === 'routine' && <HouseRoutine />}
     {tab === 'meals' && <MealPlanner />}
     {tab === 'recipes' && <Recipes />}

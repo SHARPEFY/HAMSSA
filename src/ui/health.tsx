@@ -1,3 +1,4 @@
+import { Appointments, Directory, HEALTH_CATS, MedicalCards } from './care'
 import { useMemo, useState } from 'react'
 import { HEALTH_TEMPLATES } from '../content/library'
 import { addDays, diffDays } from '../lib/dates'
@@ -28,15 +29,17 @@ export function HealthQuick({ date }: { date: string }) {
   </Card>
 }
 
-const TABS = ['routine', 'meds', 'appointments', 'docs', 'symptoms', 'sport', 'cycle'] as const
+const TABS = ['routine', 'appointments', 'team', 'card', 'meds', 'docs', 'symptoms', 'sport', 'cycle'] as const
 export function HealthScreen() {
   const { t, nav, go } = useApp()
   const tab = (nav.sub || 'routine') as typeof TABS[number]
   return <div>
-    <Chips options={TABS} value={tab} onChange={v => go({ sub: v }, true)} render={o => t('hs_' + o)} />
+    <div className="ws-tabs">{TABS.map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k }, true)}>{t('hs_' + k)}</button>)}</div>
     {tab === 'routine' && <Routine />}
     {tab === 'meds' && <Meds />}
-    {tab === 'appointments' && <DomainItems domain="health" kind="appointment" />}
+    {tab === 'appointments' && <Appointments />}
+    {tab === 'team' && <Directory cats={HEALTH_CATS} title={t('hs_team')} icon="👩‍⚕️" />}
+    {tab === 'card' && <MedicalCards />}
     {tab === 'docs' && <Docs />}
     {tab === 'symptoms' && <Symptoms />}
     {tab === 'sport' && <Sport />}

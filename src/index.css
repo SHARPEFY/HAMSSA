@@ -442,3 +442,9 @@ li.warn { color: var(--danger); }
 .phases { align-items: center; margin: 6px 0; } .ph-in { max-width: 230px; }
 select.need { border-color: var(--danger); }
 .proj-card .bal-track { margin: 6px 0; }
+
+/* ── care / directory ── */
+.dir { list-style: none; padding: 0; margin: 0; } .dir li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.clinks { display: inline-flex; gap: 4px; flex-wrap: wrap; } .clinks a.btn { text-decoration: none; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); color: var(--text); background: var(--card); white-space: nowrap; }
+.appt { border-inline-start: 4px solid var(--sage); }
+.emergency p { display: flex; flex-direction: column; margin: 10px 0; } .emergency span { color: var(--muted); font-size: .85rem; } .emergency b { font-size: 1.5rem; line-height: 1.4; }

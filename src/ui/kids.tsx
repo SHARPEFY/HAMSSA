@@ -4,12 +4,13 @@ import { useMemo, useState } from 'react'
 import { addDays, weekday } from '../lib/dates'
 import { ageOf, stars } from '../lib/life'
 import type { Row } from '../lib/tables'
-import { AutoText, Btn, Card, Chips, Empty, fmtDate, keyId, useApp, useRows } from './core'
+import { AutoText, Btn, Card, Empty, fmtDate, keyId, useApp, useRows } from './core'
 import { OccRow, ItemForm } from './items'
 import { occurrencesOn } from '../lib/agenda'
 import { useRecs, useSaveRec } from './records'
+import { Directory, KIDS_CATS } from './care'
 
-const TABS = ['today', 'homework', 'timetable', 'growth', 'stars', 'hifz', 'letter'] as const
+const TABS = ['today', 'homework', 'timetable', 'school', 'growth', 'stars', 'hifz', 'letter'] as const
 const JUZ_AMMA = ['النبأ', 'النازعات', 'عبس', 'التكوير', 'الانفطار', 'المطففين', 'الانشقاق', 'البروج', 'الطارق', 'الأعلى', 'الغاشية', 'الفجر', 'البلد', 'الشمس', 'الليل', 'الضحى', 'الشرح', 'التين', 'العلق', 'القدر', 'البينة', 'الزلزلة', 'العاديات', 'القارعة', 'التكاثر', 'العصر', 'الهمزة', 'الفيل', 'قريش', 'الماعون', 'الكوثر', 'الكافرون', 'النصر', 'المسد', 'الإخلاص', 'الفلق', 'الناس']
 
 export function KidsScreen() {
@@ -37,10 +38,11 @@ function KidSpace({ k, multi }: { k: Row; multi: boolean }) {
   return <div>
     {multi && <Btn kind="ghost" onClick={() => go({ id: undefined, sub: undefined })}>‹ {t('d_kids')}</Btn>}
     <h2>{k.icon || '🧒'} {k.name} {a && <small className="muted">{t('age_ym', { y: a.y, m: a.m })}</small>}</h2>
-    <Chips options={TABS} value={tab} onChange={v => go({ sub: v, id: k.id }, true)} render={o => t('kt_' + o)} />
+    <div className="ws-tabs">{TABS.map(x => <button key={x} className={x === tab ? 'on' : ''} onClick={() => go({ sub: x, id: k.id }, true)}>{t('kt_' + x)}</button>)}</div>
     {tab === 'today' && <KidToday k={k} />}
     {tab === 'homework' && <Homework k={k} />}
     {tab === 'timetable' && <Timetable k={k} />}
+    {tab === 'school' && <Directory cats={KIDS_CATS} title={t('kt_school')} icon="🏫" />}
     {tab === 'growth' && <Growth k={k} />}
     {tab === 'stars' && <Stars k={k} />}
     {tab === 'hifz' && <Hifz k={k} />}
