@@ -15,7 +15,7 @@ export function enabledDomains(profile: Record<string, any>): string[] {
 export const DAY_CARDS: { k: string; icon: string; domain?: string }[] = [
   { k: 'priorities', icon: '⭐' }, { k: 'timeline', icon: '🕰️' }, { k: 'tasks', icon: '✅' },
   { k: 'prayers', icon: '🕌', domain: 'worship' }, { k: 'fasting', icon: '🌙', domain: 'worship' }, { k: 'quran', icon: '📗', domain: 'worship' },
-  { k: 'whisper', icon: '🕊️', domain: 'hamasat' }, { k: 'mood', icon: '💭', domain: 'hamasat' }, { k: 'gratitude', icon: '🤍', domain: 'hamasat' },
+  { k: 'whisper', icon: '🕊️', domain: 'hamasat' }, { k: 'memories', icon: '🕰️', domain: 'hamasat' }, { k: 'mood', icon: '💭', domain: 'hamasat' }, { k: 'gratitude', icon: '🤍', domain: 'hamasat' },
   { k: 'meals', icon: '🍲', domain: 'home' }, { k: 'health', icon: '🌿', domain: 'health' },
 ]
 export function dayCardOrder(profile: Record<string, any>): string[] {

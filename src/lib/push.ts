@@ -58,7 +58,7 @@ export function duaMoment(d: string, hijriOffset: number): 'friday' | 'arafah' |
 }
 
 /** Pure: which reminders should exist for the next `days` days. */
-export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string; duas?: Row[]; prayerTimes?: (date: string) => PrayerTimes | null; weekStartDay?: number; ramadan?: { hasLetter: (hYear: number) => boolean; zakatPaid: (hYear: number) => boolean } }): PlannedPush[] {
+export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progress: Row[]; profile: Row; today: string; now: Date; days?: number; idFor: (...p: string[]) => string; t: (k: string, v?: any) => string; wdata?: WhisperData; lang?: 'ar' | 'fr'; fallback?: (day: string) => string; duas?: Row[]; prayerTimes?: (date: string) => PrayerTimes | null; weekStartDay?: number; ramadan?: { hasLetter: (hYear: number) => boolean; zakatPaid: (hYear: number) => boolean }; capsules?: Row[] }): PlannedPush[] {
   const { items, events, plans, progress, profile, today, now, t } = o
   const tz = profile.timezone || 'Africa/Algiers'
   const out: PlannedPush[] = []
@@ -67,7 +67,7 @@ export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progr
   for (let i = 0; i < (o.days ?? 7); i++) {
     const d = addDays(today, i)
     if (profile.notify_items !== false) {
-      for (const occ of occurrencesOn(d, items, events, today, false)) {
+      for (const occ of occurrencesOn(d, items, events, today, false, o.prayerTimes || null)) {
         const it = occ.item
         if (occ.status !== 'open' || it.reminder === null || it.reminder === undefined || !it.start_time) continue
         let min = toMin(it.start_time)! - Number(it.reminder), day = d
@@ -111,6 +111,11 @@ export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progr
       if (night && profile.notify_qadr !== false) at(toMin(pt?.isha) ?? toMin('20:30')!, 'push-qadr', '✨ ' + t('rm_qadr_title', { n: night.n }), t('rm_qadr_body'), url)
       if (ri.phase === 'ramadan' && ri.day === 27 && profile.notify_zakat !== false && !o.ramadan?.zakatPaid(ri.hYear)) at(toMin('12:00')!, 'push-zakat', '🌾 ' + t('rm_zakat_title'), t('rm_zakat_body'), url)
       if (d === ri.eid && o.ramadan?.hasLetter(ri.hYear)) at(toMin('09:00')!, 'push-letter', '💌 ' + t('rm_letter_push_title'), t('rm_letter_push_body'), url)
+    }
+    // 💌 time capsules open on their day
+    for (const c of (o.capsules || []).filter(c => !c.deleted_at && c.template === 'capsule' && c.unlock_on === d)) {
+      const fire = toInstant(d, '09:00', tz)
+      if (new Date(fire) > now) out.push({ id: o.idFor('push-capsule', c.id), fire_at: fire, tag: 'capsule-' + c.id.slice(0, 8), title: '💌 ' + t('capsule_push_title'), body: t('capsule_push_body'), url: '/#/day/' + d + '/hamasat/journal' })
     }
     // 🌿 weekly / monthly review, at the end of the period
     if (profile.notify_review !== false) {

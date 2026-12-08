@@ -2,6 +2,13 @@
 // Occurrences are COMPUTED for a date range — never stored as copies.
 import { addDays, addMonths, diffDays, parse, toMin, weekday } from './dates'
 import type { Row } from './tables'
+import { resolveItems } from './anchors'
+import type { PrayerTimes } from './prayer'
+
+/** Prayer times per date, used to resolve prayer-anchored items (set once by the app from the saved location). */
+export type TimesFn = (date: string) => PrayerTimes | null
+let defaultTimes: TimesFn | null = null
+export function setAnchorTimes(fn: TimesFn | null) { defaultTimes = fn }
 
 export interface Recurrence { freq: 'daily' | 'weekly' | 'monthly'; interval?: number; byweekday?: number[]; until?: string | null }
 export type EventKind = 'done' | 'postponed' | 'missed' | 'help' | 'excused' | 'rest' | 'cancelled' | 'reopened' | 'carried'
@@ -52,7 +59,8 @@ export function latestEvents(events: Row[]) {
  *  - fixed appointments: only on their date, never carried.
  *  - flexible tasks: on their current date; if open and in the past and auto-carry is on, shown on today as "carried".
  */
-export function occurrencesOn(date: string, items: Row[], events: Row[], today: string, autoCarry = true): Occurrence[] {
+export function occurrencesOn(date: string, items: Row[], events: Row[], today: string, autoCarry = true, timesFn: TimesFn | null = defaultTimes): Occurrence[] {
+  if (timesFn && items.some(i => i.anchor)) items = resolveItems(items, timesFn(date))
   const latest = latestEvents(events)
   const out: Occurrence[] = []
   for (const it of items) {

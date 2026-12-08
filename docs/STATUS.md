@@ -71,3 +71,8 @@
 - Domaines affichés au choix (`domains_enabled`), page du jour personnalisable (cartes + ordre, `day_cards`) depuis la page du jour ou Réglages → Ce que je vois.
 - Chargement : bibliothèques en fichiers séparés (mis en cache entre deux mises à jour) + écrans rares chargés à la demande.
 - Vérifié en français et en mode sombre (contraste des lunes corrigé, libellé « Adhkar »).
+
+## 2026-12-08 — Agenda, calendrier et journal avancés
+- **Tâches ancrées aux prières** (`src/lib/anchors.ts`) : « après Asr » au lieu de « 15:00 » ; l’heure suit les horaires chaque jour/saison (agenda, rappels, toutes les vues via `setAnchorTimes`). Journée affichée par fenêtres de prière (bascule horloge/prières).
+- **Équilibre des jours** (`src/lib/capacity.ts`, `src/ui/balance.tsx`) : charge vs capacité ; capacité ajustée par jeûne, règles prévues (à partir de ses cycles), énergie habituelle du jour de semaine, nuit courte ; raisons affichées ; « Rééquilibrer ma semaine » (tâches flexibles seulement, avec aperçu). Couleurs dans le mois. **Vue Année** (couches accompli/émotions/écriture + saisons hégiriennes).
+- **Journal 2.0** (`src/lib/journal.ts`, `src/ui/journal.tsx`) : modèles (libre, intention du matin, bilan du soir/muhasaba avec résumé du jour, lettre non envoyée « libérer » sans enregistrement, capsule temporelle scellée + notification, rêve), instantané du jour, fils @personnes/#sujets avec ligne de tonalité, « ce jour-là » grégorien ET hégirien (aussi en carte de la page du jour), miroir d’observations (sujets/personnes/habitudes × humeur), calendrier d’écriture, recherche locale.

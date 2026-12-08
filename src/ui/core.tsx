@@ -4,7 +4,7 @@ import type { Row, TableName } from '../lib/tables'
 import { todayIn } from '../lib/dates'
 import { tr, type Lang } from './i18n'
 
-export interface Nav { view: 'month' | 'week' | 'day' | 'agenda' | 'tracker' | 'inbox' | 'settings' | 'trash'; date: string; domain?: string; sub?: string; id?: string }
+export interface Nav { view: 'year' | 'month' | 'week' | 'day' | 'agenda' | 'tracker' | 'inbox' | 'settings' | 'trash'; date: string; domain?: string; sub?: string; id?: string }
 
 export interface Ctx {
   store: Store

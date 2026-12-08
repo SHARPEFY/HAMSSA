@@ -1,3 +1,4 @@
+import { JournalScreen } from './journal'
 import { useState } from 'react'
 import { FEELINGS, LIBRARY_DISCLAIMER, PSY_LIBRARY, REFLECTION_QUESTIONS_AR, WHISPERS_AR, WHISPERS_FR, whisperOfDay } from '../content/library'
 import { AutoText, Btn, Card, Chips, Empty, Field, Modal, fmtDate, keyId, useApp, useRows } from './core'
@@ -65,7 +66,7 @@ export function HamasatScreen() {
   return <div>
     <Chips options={TABS} value={tab} onChange={v => go({ sub: v }, true)} render={o => t('h_' + o)} />
     {tab === 'mood' && <MoodHistory />}
-    {tab === 'journal' && <Journal kind="journal" />}
+    {tab === 'journal' && <JournalScreen />}
     {tab === 'gratitude' && <Journal kind="gratitude" />}
     {tab === 'reflect' && <Reflect />}
     {tab === 'whispers' && <Whispers />}

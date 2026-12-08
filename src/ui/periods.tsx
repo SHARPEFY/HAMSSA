@@ -11,7 +11,13 @@ import { HealthQuick } from './health'
 import { MealsDay, MealsWeek } from './home'
 import { DuesList } from './budget'
 import { ReviewSummary } from './review'
+import { MemoriesCard } from './journal'
+import { WeekBalance, useCapacity } from './balance'
+import { balance } from '../lib/capacity'
 import { RamadanDayCard } from './ramadan'
+import { timesForProfile, type PrayerTimes } from '../lib/prayer'
+import { WINDOWS, windowOf, windowStart } from '../lib/anchors'
+import type { Occurrence } from '../lib/agenda'
 import { DayLayoutEditor, dayCardOrder, enabledDomains } from './onboarding'
 
 export function useAgenda() {
@@ -69,19 +75,21 @@ export function MonthView() {
   const important = days.flatMap(d => occByDay[d].filter(o => o.item.kind === 'appointment' || o.item.priority === 'critical').map(o => ({ d, o })))
   const weeks = [...new Set(days.map(d => weekStart(d)))]
   const [add, setAdd] = useState<string | null>(null)
+  const ctx = useCapacity(days[0], days[days.length - 1])
   return <div className="period">
     <div className="period-nav">
       <Btn kind="ghost" onClick={() => go({ date: addMonths(mk + '-01', -1) })} aria-label={t('prev')}>‹</Btn>
       <h2>{fmtDate(mk + '-01', lang, { month: 'long', year: 'numeric' })}<br /><small className="hijri">{hijriLabel(toHijri(days[0], hoff), lang)} — {hijriLabel(toHijri(days[days.length - 1], hoff), lang)}</small></h2>
       <Btn kind="ghost" onClick={() => go({ date: addMonths(mk + '-01', 1) })} aria-label={t('next')}>›</Btn>
     </div>
+    <p className="center"><button className="link small" onClick={() => go({ view: 'year', date: nav.date })}>🗓️ {t('year_view', { y: mk.slice(0, 4) })}</button> · <small className="muted"><i className="lg bal-over" /> {t('bal_legend_over')} <i className="lg bal-full" /> {t('bal_legend_full')}</small></p>
     <Card className="cal">
       <div className="cal-grid">
         {['6', '0', '1', '2', '3', '4', '5'].map(w => <div key={w} className="cal-wd">{t('wd_' + w)}</div>)}
         {Array.from({ length: lead }).map((_, i) => <div key={'b' + i} />)}
         {days.map(d => {
           const occ = occByDay[d]; const due = bills.filter(b => b.due_date === d)
-          return <button key={d} className={`cal-d ${d === today ? 'today' : ''}`} onClick={() => go({ view: 'day', date: d, domain: undefined })}>
+          return <button key={d} className={`cal-d ${d === today ? 'today' : ''} bal-${occ.length ? balance(occ, d, ctx).level : 'none'}`} onClick={() => go({ view: 'day', date: d, domain: undefined })}>
             <span>{Number(d.slice(8))}<small className="hd">{toHijri(d, hoff)?.d}</small></span>
             <span className="dots">{(() => { const f = fastingInfo(d, hoff); return f.some(r => r.kind === 'forbidden') ? <i className="dot fast-forbidden" /> : f.some(r => r.key !== 'monday' && r.key !== 'thursday' && r.key !== 'muharram' && r.key !== 'shaaban') ? <i className="dot fast-sunnah" /> : null })()}{occ.slice(0, 4).map((o, i) => <i key={i} className={`dot pri-${o.item.priority} st-${o.status}`} />)}{due.length > 0 && <i className="dot bill" />}</span>
           </button>
@@ -129,6 +137,7 @@ export function WeekView() {
       <h2>{fmtDate(days[0], lang, { day: 'numeric', month: 'short' })} — {fmtDate(days[6], lang, { day: 'numeric', month: 'short', year: 'numeric' })}</h2>
       <Btn kind="ghost" onClick={() => go({ date: addDays(days[0], 7) })}>›</Btn>
     </div>
+    <WeekBalance days={days} items={items} events={events} />
     <div className="week">
       {days.map(d => {
         const occ = occurrencesOn(d, items, events, today, d === today && profile.auto_carry !== false)
@@ -160,7 +169,7 @@ function store_person(people: any[], id: string) { const p = people.find(x => x.
 
 // ───────────── DAY ─────────────
 export function DayView() {
-  const { t, lang, nav, go, today, profile } = useApp()
+  const { t, lang, nav, go, today, profile, setProfile } = useApp()
   const d = nav.date
   const { items, events } = useAgenda()
   const occ = useMemo(() => occurrencesOn(d, items, events, today, d === today && profile.auto_carry !== false), [items, events, d, today])
@@ -169,12 +178,15 @@ export function DayView() {
   const clash = conflicts(occ)
   const [add, setAdd] = useState(false)
   const [layout, setLayout] = useState(false)
+  const pt = timesForProfile(profile, d)
   const dayCard = (k: string) => {
     switch (k) {
       case 'priorities': return <PeriodNotes type="day" pkey={d} fields={['priorities']} />
       case 'timeline': return <Card title={t('timeline')} icon="🕰️" action={<Btn kind="ghost" onClick={() => setAdd(true)}>＋</Btn>}>
         {clash.length > 0 && <p className="warn-box">⚠ {t('conflict_times')}: {clash.map(([a, b]) => `${a.item.title} / ${b.item.title}`).join('، ')}</p>}
-        {timed.length ? <ul className="occs timeline">{timed.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={d} />)}</ul> : <Empty>{t('no_appointments')}</Empty>}
+        {pt && profile.timeline_mode !== 'clock' ? <PrayerTimeline occs={timed} times={pt} day={d} />
+          : timed.length ? <ul className="occs timeline">{timed.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={d} />)}</ul> : <Empty>{t('no_appointments')}</Empty>}
+        {pt && <p className="center"><button className="link small" onClick={() => setProfile({ timeline_mode: profile.timeline_mode === 'clock' ? 'prayer' : 'clock' })}>{profile.timeline_mode === 'clock' ? '🕌 ' + t('view_by_prayer') : '🕰️ ' + t('view_by_clock')}</button></p>}
       </Card>
       case 'tasks': return <Card title={t('tasks_habits')} icon="✅" action={<Btn kind="ghost" onClick={() => setAdd(true)}>＋</Btn>}>
         {untimed.length ? <ul className="occs">{untimed.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={d} />)}</ul> : <Empty>{t('add_first_task')}</Empty>}
@@ -187,6 +199,7 @@ export function DayView() {
       case 'mood': return <MoodQuick date={d} />
       case 'gratitude': return <GratitudeQuick date={d} />
       case 'whisper': return <WhisperCard date={d} />
+      case 'memories': return <MemoriesCard date={d} />
       default: return null
     }
   }
@@ -206,4 +219,15 @@ export function DayView() {
     <DomainCards period={{ view: 'day', date: d }} />
     {add && <ItemForm initial={{ current_date_: d }} onClose={() => setAdd(false)} />}
   </div>
+}
+
+/** The day organised by prayer windows: each window shows its prayer time and what falls inside it. */
+function PrayerTimeline({ occs, times, day }: { occs: Occurrence[]; times: PrayerTimes; day: string }) {
+  const { t, today } = useApp()
+  const nowW = day === today ? windowOf(new Date().toTimeString().slice(0, 5), times) : null
+  const groups = WINDOWS.map(w => ({ w, list: occs.filter(o => windowOf(o.item.start_time, times) === w) }))
+  return <div className="ptl">{groups.filter(g => g.list.length || g.w !== 'night_end').map(g => <section key={g.w} className={`ptl-w ${g.w === nowW ? 'now' : ''}`}>
+    <h5><span>{t('win_' + g.w)}</span>{g.w !== 'night_end' && <small dir="ltr">{windowStart(g.w, times)}</small>}{g.w === nowW && <small className="tag">{t('now')}</small>}</h5>
+    {g.list.length ? <ul className="occs">{g.list.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={day} />)}</ul> : <p className="ptl-empty">·</p>}
+  </section>)}</div>
 }

@@ -1,3 +1,5 @@
+import { ANCHORS, resolveAnchor } from '../lib/anchors'
+import { timesForProfile } from '../lib/prayer'
 import { useState } from 'react'
 import { applyStatus, helpSuggestions, HELP_REASONS, type EventKind, type Occurrence } from '../lib/agenda'
 import { addDays } from '../lib/dates'
@@ -47,9 +49,10 @@ export function ItemForm({ initial, onClose, onSaved }: { initial: Partial<Row>;
         </div>
         <div className="row">
           <Field label={t('date')}><input type="date" value={f.current_date_ || ''} onChange={e => { set('current_date_', e.target.value); if (isNew || !f.postpone_count) set('original_date', e.target.value) }} /></Field>
-          <Field label={t('start')}><input type="time" value={f.start_time || ''} onChange={e => set('start_time', e.target.value || null)} /></Field>
-          <Field label={t('end')}><input type="time" value={f.end_time || ''} onChange={e => set('end_time', e.target.value || null)} /></Field>
+          {!f.anchor && <Field label={t('start')}><input type="time" value={f.start_time || ''} onChange={e => set('start_time', e.target.value || null)} /></Field>}
+          {!f.anchor && <Field label={t('end')}><input type="time" value={f.end_time || ''} onChange={e => set('end_time', e.target.value || null)} /></Field>}
         </div>
+        <AnchorPicker f={f} set={set} />
         <Field label={t('priority')}><Chips options={PRIORITIES} value={f.priority} onChange={v => set('priority', v)} render={o => t('p_' + o)} /></Field>
         <div className="row wrap">
           <label className="check"><input type="checkbox" checked={f.postponable !== false} onChange={e => set('postponable', e.target.checked)} />{t('postponable')}</label>
@@ -98,7 +101,7 @@ export function OccRow({ o, day }: { o: Occurrence; day: string }) {
   return (
     <li className={`occ st-${o.status} pri-${it.priority}`}>
       <div className="occ-main" onClick={() => setEdit(true)}>
-        <span className="occ-time">{it.start_time ? it.start_time.slice(0, 5) : ''}</span>
+        <span className="occ-time" title={it.anchor ? t('an_' + it.anchor.p) : undefined}>{it.anchored ? '🕌' : ''}{it.start_time ? it.start_time.slice(0, 5) : ''}</span>
         <span className="occ-ic">{it.icon || (it.kind === 'appointment' ? '📅' : it.recurrence ? '🔁' : '•')}</span>
         <span className="occ-title">{it.title}
           {person && <small className="tag">{person.icon} {person.name}</small>}
@@ -158,4 +161,22 @@ function HelpDialog({ it, onClose, onDone }: { it: Row; onClose: () => void; onD
       </div>
     </>}
   </Modal>
+}
+
+/** "After Asr" instead of "15:00": the time follows the prayer times of each day. */
+function AnchorPicker({ f, set }: { f: Row; set: (k: string, v: any) => void }) {
+  const { t, profile } = useApp()
+  const on = !!f.anchor
+  const times = timesForProfile(profile, f.current_date_ || new Date().toISOString().slice(0, 10))
+  const preview = on ? resolveAnchor(f.anchor, times) : null
+  return <div className="anchor-box">
+    <label className="check"><input type="checkbox" checked={on} onChange={e => { set('anchor', e.target.checked ? { p: 'after_asr' } : null); if (e.target.checked) { set('start_time', null); set('end_time', null) } }} />🕌 {t('anchor_toggle')}</label>
+    {on && <>
+      <div className="row wrap">
+        <Field label={t('anchor_when')}><select value={f.anchor.p} onChange={e => set('anchor', { ...f.anchor, p: e.target.value, off: undefined })}>{ANCHORS.map(a => <option key={a} value={a}>{t('an_' + a)}</option>)}</select></Field>
+        <Field label={t('anchor_duration')}><input type="number" min={5} step={5} className="num" value={f.duration_min ?? ''} placeholder="30" onChange={e => set('duration_min', e.target.value === '' ? null : Math.max(5, Number(e.target.value)))} /></Field>
+      </div>
+      <p className="muted small">{preview ? t('anchor_preview', { time: preview }) : t('anchor_need_location')}</p>
+    </>}
+  </div>
 }

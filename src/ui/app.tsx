@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 const FamilyScreen = lazy(() => import('./family').then(m => ({ default: m.FamilyScreen })))
 const PathsScreen = lazy(() => import('./paths').then(m => ({ default: m.PathsScreen })))
 const GenericDomain = lazy(() => import('./paths').then(m => ({ default: m.GenericDomain })))
+const YearView = lazy(() => import('./balance').then(m => ({ default: m.YearView })))
 const Settings = lazy(() => import('./settings').then(m => ({ default: m.Settings })))
 import { LocalTestBackend, SupabaseBackend } from '../lib/backend'
 import { Store } from '../lib/store'
@@ -18,7 +19,7 @@ import { whisperOfDay } from '../content/library'
 import { PrivacyText } from './privacy'
 import { MfaChallenge, needsSecondFactor } from './security'
 import { Turnstile, resetTurnstile } from './turnstile'
-import { occurrencesOn } from '../lib/agenda'
+import { occurrencesOn, setAnchorTimes } from '../lib/agenda'
 import { nowTimeIn, toMin, todayIn } from '../lib/dates'
 import { DOMAINS } from '../content/library'
 import { AppCtx, Btn, Field, keyId, makeT, useStoreVersion, type Ctx, type Nav } from './core'
@@ -36,7 +37,7 @@ import { getConfig, supabase } from '../lib/sb'
 // ───────────── routing (hash) ─────────────
 function parseHash(today: string): Nav {
   const p = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
-  const view = (['month', 'week', 'day', 'agenda', 'tracker', 'inbox', 'settings', 'trash'].includes(p[0]) ? p[0] : 'day') as Nav['view']
+  const view = (['year', 'month', 'week', 'day', 'agenda', 'tracker', 'inbox', 'settings', 'trash'].includes(p[0]) ? p[0] : 'day') as Nav['view']
   return { view, date: /^\d{4}-\d{2}-\d{2}$/.test(p[1] || '') ? p[1] : today, domain: p[2] || undefined, sub: p[3] || undefined, id: p[4] || undefined }
 }
 function toHash(n: Nav) { return '#/' + [n.view, n.date, n.domain, n.sub, n.id].filter((x, i, a) => x !== undefined || a.slice(i).some(Boolean)).map(x => encodeURIComponent(x || '')).join('/') }
@@ -242,6 +243,8 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
     setProfile: patch => store.save('profiles', { ...profile, ...patch }),
     signOut, toast: m => { setToastMsg(m); setTimeout(() => setToastMsg(null), 2600) },
   }
+  // prayer-anchored tasks: every view resolves their clock time from the saved location
+  setAnchorTimes(profile.prayer_location ? (d: string) => timesForProfile(profile, d) : null)
   useReminders(ctx)
   usePushSync(ctx)
   const [obClosed, setObClosed] = useState(false)
@@ -272,7 +275,7 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
       {store.conflicts.length > 0 && <div className="test-banner warn" onClick={() => go({ view: 'settings' })}>⚠️ {t('conflicts_banner', { n: store.conflicts.length })}</div>}
       <main className="main"><Suspense fallback={<p className="muted center">…</p>}>
         {showOnboarding ? <Onboarding onDone={() => { setObClosed(true); go({ view: 'day', date: today }) }} /> : nav.domain ? <DomainRouter domain={nav.domain} /> :
-          nav.view === 'month' ? <MonthView /> : nav.view === 'week' ? <WeekView /> : nav.view === 'agenda' ? <AgendaAll /> :
+          nav.view === 'year' ? <YearView /> : nav.view === 'month' ? <MonthView /> : nav.view === 'week' ? <WeekView /> : nav.view === 'agenda' ? <AgendaAll /> :
           nav.view === 'tracker' ? <Tracker /> : nav.view === 'inbox' ? <Inbox /> : nav.view === 'settings' ? <><Settings /><p className="center"><button className="link" onClick={() => go({ view: 'trash' })}>🗑️ {t('trash')}</button></p></> :
           nav.view === 'trash' ? <Trash /> : <DayView />}
       </Suspense></main>
@@ -356,7 +359,8 @@ function usePushSync(ctx: Ctx) {
         const plan = planPushes({ items: store.all('items'), events: store.all('item_events'), plans: store.all('quran_plans'), progress: store.all('quran_progress'), profile, today, now: new Date(), idFor: keyId, t,
           wdata: whisperData(store, profile, t), lang: ctx.lang, fallback: d => whisperOfDay(d, ctx.lang).text,
           duas: store.all('dhikr_items'), prayerTimes: d => timesForProfile(profile, d),
-          ramadan: { hasLetter: y => !!store.get('journal_entries', keyId('ramadan-letter', String(y)))?.body?.trim(), zakatPaid: y => !!store.get('period_notes', keyId('period', 'month', 'R' + y))?.zakat?.paid_on } })
+          ramadan: { hasLetter: y => !!store.get('journal_entries', keyId('ramadan-letter', String(y)))?.body?.trim(), zakatPaid: y => !!store.get('period_notes', keyId('period', 'month', 'R' + y))?.zakat?.paid_on },
+          capsules: store.all('journal_entries').filter((e: any) => e.template === 'capsule') })
         await syncPushJobs(sb, store, dek, plan)
       } catch { /* retried on next change */ }
     }, 4000)
