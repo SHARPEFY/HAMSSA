@@ -1,6 +1,6 @@
 // Offline shell + Quran data cache + encrypted push notifications.
 // App data itself lives in IndexedDB + Supabase (API calls are never cached here).
-const V = 'hamsa-v2'
+const V = 'sogheni-v3'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png']
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())) })
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())) })
@@ -34,7 +34,7 @@ async function openSealed(key, sealed, aad) {
 }
 self.addEventListener('push', e => {
   e.waitUntil((async () => {
-    let title = 'همسة لذاتي', body = 'لديك تذكير 🌸', tag, url = '/#/day'
+    let title = 'صغني — SOGHENI', body = 'لديك تذكير 🌸', tag, url = '/#/day'
     try {
       const d = e.data ? e.data.json() : {}
       tag = d.tag || d.id

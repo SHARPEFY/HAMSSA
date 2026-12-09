@@ -110,7 +110,7 @@ export function ShowRecovery({ t, code, onDone }: { t: any; code: string; onDone
     <div className="recovery-code" dir="ltr">{code}</div>
     <div className="row wrap">
       <Btn onClick={async () => { try { await navigator.clipboard.writeText(code); setCopied(true) } catch { /* ignore */ } }}>{copied ? '✓ ' + t('copied') : t('copy')}</Btn>
-      <Btn onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`${t('recovery_key')} — همسة لذاتي\n\n${code}\n`], { type: 'text/plain' })); a.download = 'hamsa-recovery-key.txt'; a.click() }}>⬇ {t('download')}</Btn>
+      <Btn onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`${t('recovery_key')} — صغني — SOGHENI\n\n${code}\n`], { type: 'text/plain' })); a.download = 'sogheni-recovery-key.txt'; a.click() }}>⬇ {t('download')}</Btn>
     </div>
     <p className="warn-box small">{t('recovery_warning')}</p>
     <label className="check"><input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} />{t('recovery_saved_confirm')}</label>

@@ -15,7 +15,7 @@ import { ConflictsPanel } from './views'
 
 /** ICS export (one-time file). Continuous Apple Calendar sync needs a subscribed feed URL — not implemented yet (see docs). */
 export function buildIcs(items: any[], events: any[], from: string, to: string, tz: string) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hamsa Lidhati//AR', 'CALSCALE:GREGORIAN', `X-WR-TIMEZONE:${tz}`]
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SOGHENI//AR', 'CALSCALE:GREGORIAN', `X-WR-TIMEZONE:${tz}`]
   const esc = (s: string) => (s || '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n')
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z'
   for (const d of range(from, to)) for (const o of occurrencesOn(d, items, events, d, false)) {
@@ -85,7 +85,7 @@ export function Settings() {
     </Card>
     <Card title={t('calendar_integration')} icon="📆">
       <p className="small">{t('ics_explain')}</p>
-      <Btn onClick={() => download(`hamsa-${today}.ics`, buildIcs(items, events, today, addDays(today, 90), profile.timezone), 'text/calendar')}>⬇ {t('export_ics_90')}</Btn>
+      <Btn onClick={() => download(`sogheni-${today}.ics`, buildIcs(items, events, today, addDays(today, 90), profile.timezone), 'text/calendar')}>⬇ {t('export_ics_90')}</Btn>
       <p className="muted small">{t('ics_continuous_todo')}</p>
     </Card>
     <Card title={t('backup')} icon="💾">
@@ -94,7 +94,7 @@ export function Settings() {
         <Btn onClick={async () => {
           const k = getVaultKey(); if (!k) return
           const payload = { app: 'hamsa-lidhati', encrypted: true, exported_at: new Date().toISOString(), data: await seal(k, store.exportAll(), 'backup') }
-          download(`hamsa-backup-${today}.json`, JSON.stringify(payload), 'application/json')
+          download(`sogheni-backup-${today}.json`, JSON.stringify(payload), 'application/json')
         }}>⬇ {t('export_backup')}</Btn>
         <label className="btn soft">⬆ {t('import_backup')}<input type="file" accept="application/json" hidden onChange={async e => {
           const f = e.target.files?.[0]; if (!f) return

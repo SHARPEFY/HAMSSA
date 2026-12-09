@@ -46,7 +46,7 @@ export function MfaSettings() {
     // clean up unverified leftovers from an abandoned attempt
     const { data } = await sb.auth.mfa.listFactors()
     for (const f of (data?.all || []).filter((x: any) => x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id })
-    const { data: e, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Hamsa ' + new Date().toISOString().slice(0, 10) })
+    const { data: e, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'SOGHENI ' + new Date().toISOString().slice(0, 10) })
     if (error || !e) return setErr(error?.message || 'error')
     setEnroll({ id: e.id, qr: e.totp.qr_code, secret: e.totp.secret })
   }

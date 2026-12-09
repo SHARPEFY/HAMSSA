@@ -158,7 +158,7 @@ function NewPasswordScreen({ t, onDone }: { t: (k: string, v?: any) => string; o
   </div></div>
 }
 
-function Splash() { return <div className="splash"><div className="logo">🌸</div><p>همسة لذاتي</p></div> }
+function Splash() { return <div className="splash"><div className="logo">🌸</div><p>صغني — SOGHENI</p></div> }
 
 function AuthScreen({ t, lang, onTest }: { t: (k: string, v?: any) => string; lang: Lang; onTest: () => void }) {
   const cfg = getConfig()
@@ -182,7 +182,7 @@ function AuthScreen({ t, lang, onTest }: { t: (k: string, v?: any) => string; la
   return <div className="auth">
     <div className="auth-card">
       <div className="logo">🌸</div>
-      <h1>همسة لذاتي</h1>
+      <h1>صغني — SOGHENI</h1>
       <p className="muted">{t('tagline')}</p>
       <div className="row center"><button className="link" onClick={() => { localStorage.setItem('lang', lang === 'ar' ? 'fr' : 'ar'); location.reload() }}>{lang === 'ar' ? 'Français' : 'العربية'}</button></div>
       {sb && <OAuthButtons t={t} lang={lang} />}
