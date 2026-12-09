@@ -2536,7 +2536,7 @@ export const FR: Dict = {
   nav_life: 'Ma vie',
   life_title: 'Ma vie',
   life_customize: 'Choisir les rubriques affichées',
-  life_method: 'Toujours le même ordre : moi → foyer → projets → argent. Ce que tu notes à un endroit apparaît là où ta journée en a besoin.'intérieur vers l\'extérieur : le droit de mon Seigneur, puis le mien, puis ma famille et ma maison, puis ce que je donne.',
+  life_method: 'Toujours le même ordre : moi → foyer → projets → argent. Ce que tu notes à un endroit apparaît là où ta journée en a besoin.',
   cr_rabbi: 'Moi et mon Seigneur',
   cr_rabbi_sub: 'La base de tout',
   cr_nafsi: 'Moi et moi-même',
