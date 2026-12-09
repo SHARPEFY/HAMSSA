@@ -1,7 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import { completionRate, conflicts, occurrencesOn, sumStats, trackerStats } from '../lib/agenda'
 import { addDays, addMonths, monthDays, monthKey, weekDays, weekKey, weekStart, weekday } from '../lib/dates'
-import { DOMAINS } from '../content/library'
 import { AutoText, Btn, Card, Empty, Ring, fmtDate, keyId, useApp, useRows } from './core'
 import { ItemForm, OccRow } from './items'
 import { FastingTodayCard, HijriBadge, PrayerStrip, QuranTodayCard } from './worship'
@@ -47,16 +46,6 @@ function PeriodNotes({ type, pkey, fields }: { type: 'month' | 'week' | 'day'; p
       </div>
     </Card>}
   </>
-}
-
-function DomainCards({ period }: { period: { view: 'month' | 'week' | 'day'; date: string } }) {
-  const { t, go, profile } = useApp()
-  const on = enabledDomains(profile)
-  return <div className="domains">{DOMAINS.filter(d => on.includes(d.k)).map(d => (
-    <button key={d.k} className={`domain d-${d.k}`} onClick={() => go({ ...period, domain: d.k, sub: undefined })}>
-      <span className="d-ic">{d.icon}</span><span>{t('d_' + d.k)}</span>
-    </button>
-  ))}<button className="domain more" onClick={() => go({ view: 'settings' })}><span className="d-ic">＋</span><span>{t('customize')}</span></button></div>
 }
 
 // ───────────── MONTH ─────────────
@@ -116,8 +105,6 @@ export function MonthView() {
       <ReviewSummary days={days} type="month" />
       <PeriodNotes type="month" pkey={mk} fields={['review']} />
     </div>
-    <h3 className="sec">{t('domains')}</h3>
-    <DomainCards period={{ view: 'month', date: nav.date }} />
     {add && <ItemForm initial={{ current_date_: add, kind: 'appointment' }} onClose={() => setAdd(null)} />}
   </div>
 }
@@ -160,8 +147,6 @@ export function WeekView() {
       <ReviewSummary days={days} type="week" />
       <PeriodNotes type="week" pkey={wk} fields={['review']} />
     </div>
-    <h3 className="sec">{t('domains')}</h3>
-    <DomainCards period={{ view: 'week', date: nav.date }} />
     {add && <ItemForm initial={{ current_date_: add }} onClose={() => setAdd(null)} />}
   </div>
 }
@@ -213,10 +198,8 @@ export function DayView() {
       {enabledDomains(profile).includes('worship') && <RamadanDayCard date={d} />}
       {dayCardOrder(profile).map(k => <Fragment key={k}>{dayCard(k)}</Fragment>)}
     </div>
-    <p className="center"><button className="link small" onClick={() => setLayout(true)}>✏️ {t('day_layout')}</button></p>
+    <p className="center"><button className="link small" onClick={() => setLayout(true)}>✏️ {t('day_layout')}</button> · <button className="link small" onClick={() => go({ view: 'life', domain: undefined })}>🌿 {t('nav_life')}</button></p>
     {layout && <DayLayoutEditor onClose={() => setLayout(false)} />}
-    <h3 className="sec">{t('domains')}</h3>
-    <DomainCards period={{ view: 'day', date: d }} />
     {add && <ItemForm initial={{ current_date_: d }} onClose={() => setAdd(false)} />}
   </div>
 }

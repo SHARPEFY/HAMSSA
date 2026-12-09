@@ -495,3 +495,16 @@ i.lg.pp { background: #e7798f; } i.lg.ppr { background: #f6d3dc; } i.lg.fe { bac
 details.ps-sec>summary{list-style:none;cursor:pointer}
 details.ps-sec>summary::-webkit-details-marker{display:none}
 .proj-row.add-idea{border-style:dashed;opacity:.85}
+/* ───── حياتي hub ───── */
+.life-head{text-align:center;margin:6px 0 10px}.life-head h2{margin:0 0 4px}
+.links-card ul.links{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.links-card ul.links button{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:var(--bg2,rgba(0,0,0,.03));border:1px solid var(--line,rgba(0,0,0,.06));border-radius:14px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer}
+.lk-ic{font-size:20px}.lk-tx{flex:1;font-size:14px;line-height:1.5}.lk-path{font-size:11px;opacity:.6;white-space:nowrap}
+.circle{margin:16px 0 6px}.circle-h{margin:0 2px 8px;font-size:16px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}.circle-h small{font-weight:400;font-size:12px}
+.life-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.life-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border-radius:16px;border:1px solid var(--line,rgba(0,0,0,.06));background:var(--card,#fff);font:inherit;color:inherit;text-align:start;cursor:pointer;min-height:86px}
+.life-tile .lt-ic{font-size:24px}.life-tile b{font-size:14px}.life-tile small{font-size:11.5px;opacity:.75;line-height:1.4}
+.c-rabbi .life-tile{background:linear-gradient(135deg,rgba(176,148,210,.18),transparent)}
+.c-ahli .life-tile{background:linear-gradient(135deg,rgba(240,180,150,.16),transparent)}
+.c-ataa .life-tile{background:linear-gradient(135deg,rgba(150,190,220,.16),transparent)}
+.c-nafsi .life-tile{background:linear-gradient(135deg,rgba(150,200,160,.16),transparent)}
