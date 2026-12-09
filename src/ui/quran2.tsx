@@ -26,6 +26,9 @@ export function useMemoMap(owner: string | null, riwaya: Riwaya, m: Mushaf | nul
       let seq: number[] = []; try { seq = planSequence(m, p as any) } catch { continue }
       for (const q of progress) if (q.plan_id === p.id && !q.deleted_at && !q.review_page)
         for (let i = q.from_index; i < q.to_index && i < seq.length; i++) { const pg = m.pageOfAyah[seq[i]]; if (!out[pg]) out[pg] = { s: 'solid', since: q.log_date, src: 'plan' } }
+      // the review log of the plan says how strong each page is now
+      for (const [pg, st] of Object.entries((p.review || {}) as Record<string, any>)) if (out[pg] && out[pg].s !== 'learning')
+        out[pg] = { ...out[pg], s: (st.lapses || 0) > 0 && st.last && (!st.reps || st.reps < 2) || (st.ease ?? 2.5) < 2.2 ? 'weak' : 'solid' }
     }
     return out
   }, [rec, plans, progress, m])
@@ -57,7 +60,7 @@ function OwnerRiwaya({ owner, setOwner, riwaya, setRiwaya }: { owner: string | n
 }
 
 // ───────────── محفوظي ─────────────
-export function MemoScreen() {
+export function MemoScreen({ manualHifz = false }: { manualHifz?: boolean }) {
   const { t, profile } = useApp()
   const [owner, setOwner] = useState<string | null>(null)
   const [riwaya, setRiwaya] = useState<Riwaya>((profile.default_riwaya as Riwaya) || 'hafs')
@@ -83,6 +86,7 @@ export function MemoScreen() {
     <p className="row wrap center small">{STATES.map(s => <span key={s} className="tag">{ST_ICON[s]} {t('qs_' + s)}</span>)}</p>
     {juz && <JuzSheet m={m} n={juz} map={map} stored={stored} save={save} riwaya={riwaya} onClose={() => setJuz(null)} />}
     {add && <AddPrior m={m} stored={stored} save={save} onClose={() => setAdd(false)} />}
+    <LogPart owner={owner} riwaya={riwaya} m={m} map={map} manualHifz={manualHifz} />
   </div>
 }
 
@@ -137,29 +141,33 @@ function AddPrior({ m, stored, save, onClose }: { m: Mushaf; stored: MemoMap; sa
 // ───────────── سجلّي وتطوّري ─────────────
 const RTYPES = ['new', 'near', 'far', 'tilawa'] as const
 const GRADES = ['solid', 'slips', 'forgot'] as const
-export function LogScreen({manualHifz=false}:{manualHifz?:boolean}) {
-  const { t, lang, profile, store } = useApp()
-  const [owner, setOwner] = useState<string | null>(null)
-  const [riwaya, setRiwaya] = useState<Riwaya>((profile.default_riwaya as Riwaya) || 'hafs')
-  const { m } = useMushaf(riwaya)
-  const { map } = useMemoMap(owner, riwaya, m)
+/** All recitations of one person in one riwaya: free recitations + every session of their plans (each opens its plan). */
+function LogPart({ owner, riwaya, m, map, manualHifz = false }: { owner: string | null; riwaya: Riwaya; m: Mushaf | null; map: MemoMap; manualHifz?: boolean }) {
+  const { t, lang, profile, store, go } = useApp()
   const all = useRows('quran_progress', q => !q.deleted_at)
-  const log = useRows('items', q => q.kind === 'note' && q.rec === 'recital' && !q.deleted_at && (q.owner_id || null) === (owner || null) && q.riwaya === riwaya, [owner, riwaya]).sort((a, b) => String(b.recited_at || b.created_at_local).localeCompare(String(a.recited_at || a.created_at_local)))
-  const [form, setForm] = useState<any>(manualHifz ? {rtype:'new'} : null)
+  const plans = useRows('quran_plans', p => (p.owner_id || null) === (owner || null) && p.riwaya === riwaya, [owner, riwaya])
+  const free = useRows('items', q => q.kind === 'note' && q.rec === 'recital' && !q.deleted_at && (q.owner_id || null) === (owner || null) && q.riwaya === riwaya, [owner, riwaya])
+  const [form, setForm] = useState<any>(manualHifz ? { rtype: 'new' } : null)
   const tz = profile.timezone || 'Europe/Paris'
-  return <div>
-    <OwnerRiwaya owner={owner} setOwner={setOwner} riwaya={riwaya} setRiwaya={setRiwaya} />
-    <Progress map={map} log={log} all={all} owner={owner} />
+  const seqs = useMemo(() => { const o: Record<string, number[]> = {}; if (m) for (const p of plans) { try { o[p.id] = planSequence(m, p as any) } catch { o[p.id] = [] } } return o }, [m, plans])
+  const seqLabel = (p: Row, q: Row) => { const sq = seqs[p.id]; if (!m || !sq?.[q.from_index]) return p.title; const x = m.keyOf(sq[q.from_index]), y = m.keyOf(sq[Math.max(q.from_index, q.to_index - 1)] ?? sq[q.from_index]); return x.surah === y.surah ? `${m.surah(x.surah).name_ar} ${x.ayah}–${y.ayah}` : `${m.surah(x.surah).name_ar} ${x.ayah} ← ${m.surah(y.surah).name_ar} ${y.ayah}` }
+  const planRows = all.filter(q => plans.some(p => p.id === q.plan_id) && (q.review_page || q.to_index > q.from_index))
+  const rows: any[] = [
+    ...free.map(q => ({ id: q.id, d: String(q.log_date), at: q.recited_at || q.created_at_local, label: q.range_label, kind: t('qt_' + q.rtype), q, grade: q.grade, mistakes: q.mistakes, listener: q.listener, note: q.note })),
+    ...planRows.map(q => { const p = plans.find(x => x.id === q.plan_id)!; return { id: q.id, d: String(q.log_date), at: q.at || q.created_at_local, label: q.review_page ? `${t('page')} ${q.review_page}` : seqLabel(p, q), kind: (q.review_page ? t('qt_review') : t(p.track === 'hifz' ? 'qt_new' : 'qt_read')) + ' · ' + p.title, plan: p.id, grade: q.grade, mistakes: q.mistakes, listener: q.listener, note: q.note } }),
+  ].sort((a, b) => (b.d + String(b.at)).localeCompare(a.d + String(a.at)))
+  return <>
+    <Progress map={map} log={free} all={all} owner={owner} />
     <Card title={t('ql_title')} icon="📜" action={<Btn kind="primary" onClick={() => setForm({})}>＋ {t('ql_add')}</Btn>}>
-      {log.length ? <div className="ql-table">{log.slice(0, 60).map(q => <div key={q.id} className="ql-row" onClick={() => setForm(q)}>
-        <span className="ql-d">{fmtDate(String(q.log_date), lang, { day: 'numeric', month: 'short' })}<small>{clock(q.recited_at || q.created_at_local, tz)}</small></span>
-        <span className="ql-w"><b>{q.range_label}</b><small className="muted">{t('qt_' + q.rtype)}{q.listener ? ' · 👂 ' + (q.listener.startsWith('l_') ? t(q.listener) : q.listener) : ''}{q.note ? ' · ' + q.note : ''}</small></span>
-        <span className="ql-g">{q.grade === 'solid' ? '✅' : q.grade === 'slips' ? '〰️' : '🔁'}{q.mistakes ? <small> {q.mistakes}</small> : null}</span></div>)}</div>
+      {rows.length ? <div className="ql-table">{rows.slice(0, 80).map(r => <div key={r.id} className="ql-row" onClick={() => r.plan ? go({ sub: 'quran', id: 'plan:' + r.plan }) : setForm((r as any).q)}>
+        <span className="ql-d">{fmtDate(r.d, lang, { day: 'numeric', month: 'short' })}<small>{r.at ? clock(r.at, tz) : ''}</small></span>
+        <span className="ql-w"><b>{r.label}</b><small className="muted">{r.kind}{r.listener ? ' · 👂 ' + (String(r.listener).startsWith('l_') ? t(r.listener) : r.listener) : ''}{r.note ? ' · ' + r.note : ''}</small></span>
+        <span className="ql-g">{r.grade === 'solid' ? '✅' : r.grade === 'slips' ? '〰️' : r.grade === 'forgot' ? '🔁' : '•'}{r.mistakes ? <small> {r.mistakes}</small> : null}</span></div>)}</div>
         : <Empty>{t('ql_empty')}</Empty>}
-      <p className="muted small">{t('ql_hint')}</p>
+      <p className="muted small">{t('ql_hint2')}</p>
     </Card>
     {form && m && <RecitalForm m={m} q={form} owner={owner} riwaya={riwaya} onClose={() => setForm(null)} onDelete={form.id ? () => { store.remove('items', form.id); setForm(null) } : undefined} />}
-  </div>
+  </>
 }
 
 function RecitalForm({ m, q, owner, riwaya, onClose, onDelete }: { m: Mushaf; q: Row; owner: string | null; riwaya: Riwaya; onClose: () => void; onDelete?: () => void }) {

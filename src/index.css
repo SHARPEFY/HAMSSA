@@ -714,3 +714,8 @@ table.zk tr.tot td{font-weight:700}
 .ss-block { margin: 6px 0; display: flex; flex-direction: column; gap: 8px; }
 .ss-rule { border-top: 1px dashed var(--line); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
 .small-q { font-size: 1.2rem !important; line-height: 2; }
+.means { display: flex; flex-direction: column; gap: 4px; }
+.means-sum { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.today-steps { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.today-steps .steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.growth { direction: ltr; }

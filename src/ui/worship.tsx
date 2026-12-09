@@ -1,6 +1,6 @@
 import { ItemForm } from './items'
-import { LogScreen, MemoScreen, memoId } from './quran2'
-import { GoalCard, LAYERS, LayerSteps, SurahBoard, rebasePlan, seqKey, useQuranGoals } from './qplan'
+import { MemoScreen, memoId } from './quran2'
+import { GoalCard, LAYERS, LayerSteps, MeansFields, PlanLog, SurahBoard, TodaySteps, rebasePlan, seqKey, useQuranGoals, type Means } from './qplan'
 import { TajweedTab } from './tajweed'
 import { JUZ_NAMES, pagesOf } from '../lib/hifzmap'
 import { FAITH_HABITS, HabitStarters } from './quickadd'
@@ -81,7 +81,7 @@ type Tab = typeof TABS[number]
 /** 5 sections instead of 12 tabs; sub-links (#/…/worship/<tab>) keep working. */
 export const WORSHIP_GROUPS: { k: string; icon: string; tabs: Tab[] }[] = [
   { k: 'pray', icon: '🕌', tabs: ['prayers', 'qibla'] },
-  { k: 'quran', icon: '📗', tabs: ['quran', 'qmemo', 'qplans', 'qlog', 'tajweed'] },
+  { k: 'quran', icon: '📗', tabs: ['quran', 'qplans', 'qmemo', 'tajweed'] },
   { k: 'dhikr', icon: '📿', tabs: ['misbaha', 'adhkar', 'duas'] },
   { k: 'fast', icon: '🌙', tabs: ['fasting', 'ramadan'] },
   { k: 'more', icon: '✦', tabs: ['myprojects', 'sadaqat', 'lessons', 'settings'] },
@@ -98,9 +98,8 @@ export function WorshipScreen() {
     {tab === 'prayers' && <PrayersTab />}
     {tab === 'fasting' && <FastingTab />}
     {tab === 'quran' && <QuranTab />}
-    {tab === 'qmemo' && <MemoScreen />}
+    {(tab === 'qmemo' || tab === 'qlog') && <MemoScreen manualHifz={tab === 'qlog' && nav.id === 'manual-hifz'} />}
     {tab === 'qplans' && <QuranPlansTab />}
-    {tab === 'qlog' && <LogScreen manualHifz={nav.id === 'manual-hifz'} />}
     <Suspense fallback={<p className="muted center">…</p>}>
     {tab === 'misbaha' && <Misbaha />}
     {tab === 'adhkar' && <AdhkarTab />}
@@ -441,19 +440,30 @@ const PLAN_TEMPLATES: { k: string; icon: string; track: Track; preset: PlanPrese
   { k: 'khatma60', icon: '📖', track: 'wird', preset: { direction: 'forward', by: 'all', unitKey: 'hizb' } },
   { k: 'thabit', icon: '🔄', track: 'review', preset: { direction: 'forward', by: 'juz', a: 30, b: 30, unitKey: 'page2' } },
 ]
+const TRACK_ICON: Record<string, string> = { wird: '📗', hifz: '🧠', review: '🔄', tadabbur: '💭' }
 function QuranPlansTab() {
-  const { t } = useApp()
+  const { t, nav, go } = useApp()
   const [tpl, setTpl] = useState<typeof PLAN_TEMPLATES[number] | null>(null)
+  const [pick, setPick] = useState(false), [track, setTrack] = useState<Track | null>(null)
+  const plans = useRows('quran_plans', p => p.status !== 'archived' && !p.deleted_at)
+  const archived = useRows('quran_plans', p => p.status === 'archived' && !p.deleted_at)
+  const people = useRows('people')
+  const [showArch, setShowArch] = useState(false)
   useQuranGoals()
+  const groups = [...new Set(plans.map(p => p.owner_id || ''))]
   return <div>
+    <Btn kind="primary" className="wide" onClick={() => setPick(true)}>＋ {t('qp_new')}</Btn>
+    {!plans.length && <Empty>{t('add_quran_plan_hint')}</Empty>}
+    {groups.map(g => { const who = people.find(x => x.id === g); return <Card key={g || 'me'} title={who ? who.name : t('hz_me')} icon={who ? who.icon || '🧒' : '🤍'}>
+      {plans.filter(p => (p.owner_id || '') === g).map(p => <MiniPlan key={p.id} plan={p} date={nav.date} />)}
+    </Card> })}
     <Card title={t('qp_templates')} icon="✨">
       <div className="tpl-row">{PLAN_TEMPLATES.map(x => <button key={x.k} className="tpl" onClick={() => setTpl(x)}><span>{x.icon}</span><b>{t('qpt_' + x.k)}</b><small className="muted">{t('qpt_' + x.k + '_d')}</small></button>)}</div>
-      <p className="muted small">{t('qp_templates_hint')}</p>
     </Card>
-    <div className="grid2">
-      <FamilyCircle />
-      {TRACKS.map(tr => <TrackCard key={tr} track={tr} />)}
-    </div>
+    {archived.length > 0 && <button className="link small" onClick={() => setShowArch(!showArch)}>🗄️ {t('archived')} ({archived.length})</button>}
+    {showArch && <ul className="simple">{archived.map(p => <li key={p.id} onClick={() => go({ id: 'plan:' + p.id })}>{p.title}</li>)}</ul>}
+    {pick && <Modal title={t('qp_new')} onClose={() => setPick(false)}><div className="type-pick">{TRACKS.map(tr => <button key={tr} className="life-tile" onClick={() => { setPick(false); setTrack(tr) }}><span className="lt-ic">{TRACK_ICON[tr]}</span><b>{t('tr_' + tr)}</b><small className="muted">{t('trd_' + tr)}</small></button>)}</div></Modal>}
+    {track && <PlanForm track={track} onClose={() => setTrack(null)} />}
     {tpl && <PlanForm track={tpl.track} preset={{ ...tpl.preset, title: t('qpt_' + tpl.k) }} onClose={() => setTpl(null)} />}
   </div>
 }
@@ -515,7 +525,7 @@ function PlanNumbers({ s }: { s: NonNullable<ReturnType<typeof usePlanState>> })
     {tv.finished ? <p>🎉 {t('plan_finished')}</p> : <>
       <p><b>{t('required_today')}:</b> {tv.isPracticeDay ? rangeText(t, m, seq, tv.requiredFrom, tv.requiredTo) : t('not_practice_day')}</p>
       <p><b>{t('done_today')}:</b> {tv.doneToday} · <b>{t('remaining')}:</b> {tv.remaining}{tv.overdue > 0 && <> · <span className="warn">{t('overdue')}: {tv.overdue}</span></>}</p>
-      {seq[tv.pointer] !== undefined && <p className="muted small">{t('last_position')}: {m.surah(m.keyOf(seq[Math.max(0, tv.pointer - 1)]).surah).name_ar} {m.keyOf(seq[Math.max(0, tv.pointer - 1)]).ayah}</p>}
+      {seq[tv.pointer] !== undefined && tv.pointer > 0 && <p className="muted small">{t('last_position')}: {m.surah(m.keyOf(seq[Math.max(0, tv.pointer - 1)]).surah).name_ar} {m.keyOf(seq[Math.max(0, tv.pointer - 1)]).ayah}</p>}
     </>}
   </div>
 }
@@ -540,6 +550,7 @@ function MiniPlan({ plan, date, week }: { plan: Row; date: string; week?: string
   return <div className="mini-plan" onClick={() => go({ domain: 'worship', sub: 'quran', id: 'plan:' + plan.id })}>
     <b>{plan.title}</b> <small className="muted">· {t('tr_' + plan.track)} · {t('riwaya_' + plan.riwaya)}</small>
     <PlanNumbers s={s} />
+    <TodaySteps plan={plan} s={s} date={date} />
     {s.tv.remaining > 0 && <Btn kind="primary">{t('continue')}</Btn>}
   </div>
 }
@@ -561,6 +572,7 @@ export function PlanForm({ track, onClose, plan, owner, onSaved, preset, dreamId
   const lastSeg = (plan?.segments || []).slice(-1)[0] || {}
   const [ownerId, setOwnerId] = useState<string>(plan?.owner_id || owner || '')
   const [farPerDay, setFarPerDay] = useState(Number(plan?.far_per_day) || (owner ? 2 : 5))
+  const [means, setMeans] = useState<Means>(plan?.means || { methods: track === 'hifz' ? { listen: 3, repeat: 10 } : {}, listener: 'l_alone', near_days: 7 })
   const [riwaya, setRiwaya] = useState<Riwaya>(plan?.riwaya || profile.default_riwaya || 'hafs')
   const { m } = useMushaf(riwaya)
   const [title, setTitle] = useState(plan?.title || preset?.title || t('tr_' + track))
@@ -605,7 +617,7 @@ export function PlanForm({ track, onClose, plan, owner, onSaved, preset, dreamId
   }, [m, direction, range, skipList, days, start, mode, unitKey, customType, customN, target])
   const save = async () => {
     if (!preview || !m) return
-    const goalPatch = { title, why: why.trim(), success_criteria: crit.trim(), layers, practice_days: days.map(Number), owner_id: ownerId || null, scope: { by, a: ra, b: rb }, ...(track === 'hifz' ? { far_per_day: farPerDay } : {}) }
+    const goalPatch = { title, why: why.trim(), success_criteria: crit.trim(), layers, means, practice_days: days.map(Number), owner_id: ownerId || null, scope: { by, a: ra, b: rb }, ...(track === 'hifz' ? { far_per_day: farPerDay } : {}) }
     const pace = mode === 'pace' ? { unit } : { target_date: target }
     let id = plan?.id
     if (plan) {
@@ -665,7 +677,9 @@ export function PlanForm({ track, onClose, plan, owner, onSaved, preset, dreamId
       <p className="muted small">{t('qp_layers_hint')}</p>
       <Chips multi options={LAYERS} value={layers as any} onChange={setLayers} render={o => (layers.includes(o) ? layers.indexOf(o) + 1 + '. ' : '') + t('qly_' + o)} />
 
-      {track === 'hifz' && <Field label={t('hz_far_per_day')}><input type="number" min={1} max={40} className="num" value={farPerDay} onChange={e => setFarPerDay(Math.max(1, Number(e.target.value) || 1))} /></Field>}
+      <h4 className="pf-h">🧰 {t('qm2_title')}</h4>
+      <p className="muted small">{t('qm2_hint')}</p>
+      <MeansFields means={means} set={setMeans} track={track} farPerDay={farPerDay} setFarPerDay={setFarPerDay} />
       {preview && m && <div className="info-box">
         {!plan && <p><b>{t('first_session')}:</b> {rangeText(t, m, preview.seq, 0, preview.first)}</p>}
         <p><b>{t('expected_finish')}:</b> {preview.finish || '—'}</p>
@@ -685,14 +699,14 @@ function AyahPicker({ m, v, onChange, label }: { m: Mushaf; v: { surah: number; 
 }
 
 export function PlanScreen({ planId }: { planId: string }) {
-  const { t, nav, go, today, lang } = useApp()
+  const { t, nav, go, today } = useApp()
   const plan = useRows('quran_plans', p => p.id === planId)[0]
   const s = usePlanState(plan, nav.date > today ? today : nav.date)
   const [settings, setSettings] = useState(false)
   if (!plan) return <Empty>…</Empty>
   return <div>
     <div className="row between">
-      <Btn kind="ghost" onClick={() => go({ id: 'track:' + plan.track })}>‹ {t('tr_' + plan.track)}</Btn>
+      <Btn kind="ghost" onClick={() => go({ sub: 'qplans', id: undefined })}>‹ {t('w_qplans')}</Btn>
       <Btn kind="ghost" onClick={() => setSettings(true)}>✎ {t('edit')}</Btn>
     </div>
     <h2>{plan.title} <small className="tag">{t('riwaya_' + plan.riwaya)}</small>{plan.status === 'done' && <small className="tag">🏆</small>}</h2>
@@ -700,13 +714,11 @@ export function PlanScreen({ planId }: { planId: string }) {
     {s && plan.track === 'wird' && <Reader riwaya={plan.riwaya} scope={'plan:' + plan.id} plan={plan} planState={s} />}
     <details open={plan.track !== 'wird'}><summary>{t('plan_details_history')}</summary>
     {s && <GoalCard plan={plan} s={s} onEdit={() => setSettings(true)} />}
-    {s && <Card><PlanNumbers s={s} /></Card>}
-    {s && <SurahBoard plan={plan} s={s} />}
+    {s && <Card title={t('qpl_today')} icon="☀️"><PlanNumbers s={s} /><TodaySteps plan={plan} s={s} date={nav.date > today ? today : nav.date} /></Card>}
     {s && plan.track === 'hifz' && <HifzReview plan={plan} s={s} />}
+    {s && <SurahBoard plan={plan} s={s} />}
+    {s && <PlanLog plan={plan} s={s} />}
     {s && plan.track !== 'wird' && <Reader riwaya={plan.riwaya} scope={'plan:' + plan.id} plan={plan} planState={s} />}
-    {s && <Card title={t('history')} icon="🗂️">
-      <ul className="simple small">{[...s.progress].sort((a, b) => b.log_date.localeCompare(a.log_date)).slice(0, 30).map(p => <li key={p.id}>{fmtDate(p.log_date, lang, { day: 'numeric', month: 'short' })}: {rangeText(t, s.m, s.seq, p.from_index, p.to_index)}</li>)}</ul>
-    </Card>}
     </details>
     {settings && <PlanForm track={plan.track} plan={plan} onClose={() => setSettings(false)} />}
   </div>
@@ -750,7 +762,7 @@ export function Reader({ riwaya, scope, plan, planState }: { riwaya: Riwaya; sco
     const at = planState.seq.indexOf(i)
     const ptr = planState.tv.pointer
     if (at < ptr) return alert(t('already_completed'))
-    store.save('quran_progress', { plan_id: plan.id, log_date: nav.date, from_index: ptr, to_index: at + 1, day_complete: at + 1 >= planState.tv.requiredTo })
+    store.save('quran_progress', { plan_id: plan.id, log_date: nav.date, from_index: ptr, to_index: at + 1, day_complete: at + 1 >= planState.tv.requiredTo, at: new Date().toISOString(), listener: plan.means?.listener || 'l_alone', methods: plan.steps?.date === nav.date ? plan.steps.done : [] })
     savePos(page, i); setSel(null)
   }
   return <div className={`reader ${night ? 'night' : ''}`}>
@@ -837,7 +849,7 @@ export function useHifz(plan: Row | undefined, date: string) {
       if (v.s === 'weak' && !state[pg]) state[pg] = { lapses: 1, ease: 2.0 }
     }
     const mem = memorizedPages(learnt as any, i => m.pageOfAyah[seq[i]], [...new Set(prior)])
-    const day = hifzDay(mem, state, date, Number(plan.far_per_day || 5))
+    const day = hifzDay(mem, state, date, Number(plan.far_per_day || 5), Number(plan.means?.near_days || 7))
     const doneToday = new Set(progress.filter((p: Row) => p.review_page && p.log_date === date && !p.deleted_at).map((p: Row) => Number(p.review_page)))
     return { s, mem, day, doneToday, surahOfPage: (pg: number) => { for (let i = 0; i < m.ayahCount; i++) if (m.pageOfAyah[i] === pg) return m.surah(m.surahOfAyah[i]).name_ar; return '' } }
   }, [s, plan, date])

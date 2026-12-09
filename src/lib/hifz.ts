@@ -16,13 +16,13 @@ export function memorizedPages(progress: { from_index: number; to_index: number;
 }
 
 /** Today's review: all pages from the last 7 days (near) + due pages (far), weakest first, capped per day; never piles up. */
-export function hifzDay(mem: Map<number, string>, state: Record<string, PageState>, today: string, farPerDay = 5): HifzDay {
+export function hifzDay(mem: Map<number, string>, state: Record<string, PageState>, today: string, farPerDay = 5, nearDays = 7): HifzDay {
   const near: number[] = [], candidates: { p: number; score: number }[] = []
   for (const [p, d] of mem) {
-    if (d !== '0000-00-00' && diffDays(d, today) < 7 && d < today) { near.push(p); continue }
+    if (d !== '0000-00-00' && diffDays(d, today) < nearDays && d < today) { near.push(p); continue }
     if (d === today) continue
     const s = state[p] || {}
-    const due = s.due || (d === '0000-00-00' ? today : addDays(d, 7))
+    const due = s.due || (d === '0000-00-00' ? today : addDays(d, nearDays))
     if (due <= today) candidates.push({ p, score: (s.lapses || 0) * 10 + diffDays(due, today) + (2.5 - (s.ease ?? 2.5)) * 20 })
   }
   candidates.sort((a, b) => b.score - a.score || a.p - b.p)
@@ -35,4 +35,12 @@ export function hifzDay(mem: Map<number, string>, state: Record<string, PageStat
 export const GRADES: Record<'solid' | 'slips' | 'forgot', Grade> = { solid: 'good', slips: 'hard', forgot: 'again' }
 export function gradePage(s: PageState | undefined, g: keyof typeof GRADES, today: string): PageState {
   return { ...review(s || {}, GRADES[g], today), last: today }
+}
+
+/** Page states rebuilt from the review log, in date order — so a review can be edited, added late or deleted. */
+export function rebuildReview(rows: { review_page?: number | null; grade?: string | null; log_date: string; deleted_at?: string | null }[], base: Record<string, PageState> = {}) {
+  const out: Record<string, PageState> = { ...base }
+  for (const r of [...rows].filter(r => r.review_page && r.grade && !r.deleted_at).sort((a, b) => a.log_date.localeCompare(b.log_date)))
+    out[r.review_page!] = gradePage(out[r.review_page!], r.grade as keyof typeof GRADES, r.log_date)
+  return out
 }

@@ -27,3 +27,14 @@ describe('memorization map', () => {
     expect(growth(map)).toEqual([{ date: '2026-01-02', pages: 2 }, { date: '2026-02-01', pages: 3 }])
   })
 })
+
+import { rebuildReview } from './hifz'
+describe('review log can be edited', () => {
+  it('rebuilds page strength from the log in date order', () => {
+    const rows = [{ review_page: 5, grade: 'forgot', log_date: '2026-12-02' }, { review_page: 5, grade: 'solid', log_date: '2026-12-01' }]
+    const st = rebuildReview(rows)
+    expect(st[5].last).toBe('2026-12-02')
+    expect(st[5].lapses).toBeGreaterThan(0)
+    expect(rebuildReview(rows.slice(1))[5].lapses || 0).toBe(0)
+  })
+})
