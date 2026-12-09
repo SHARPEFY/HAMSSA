@@ -196,6 +196,21 @@ export function HijriBadge({ date }: { date: string }) {
   const { lang, profile } = useApp()
   return <span className="hijri">{hijriLabel(toHijri(date, Number(profile.hijri_offset || 0)), lang)}</span>
 }
+function FastPlanner({ date }: { date: string }) {
+  const { t, lang, today, store, profile, go } = useApp()
+  const plans = useRows('items', r => r.rec === 'fast-intention')
+  const [day, choose] = useState(date < today ? today : date)
+  const [type, setType] = useState<string>('qada')
+  const existing = plans.find(p => p.current_date_ === day)
+  const blocked = !day || day < today || fastingInfo(day, Number(profile.hijri_offset || 0)).some(r => r.kind === 'forbidden')
+  return <Card icon="🗓️" title={t('fast_plan_action')}><p>{t('fast_plan_tip')}</p>
+    <Field label={t('date')}><input type="date" min={today} value={day} onChange={e => choose(e.target.value)} /></Field>
+    <Chips options={FAST_TYPES} value={type as any} onChange={setType} render={v => t('ft_' + v)} />
+    {day && fastingInfo(day, Number(profile.hijri_offset || 0)).some(r => r.kind === 'forbidden') && <p>{t('fast_forbidden_day')}</p>}
+    <Btn disabled={blocked} onClick={() => store.save('items',{id:keyId('fast-intention',day),kind:'note',rec:'fast-intention',domain:'worship',current_date_:day,title:t('ft_'+type),fast_type:type,deleted_at:null})}>{existing ? t('edit') : '＋'} {t('fast_plan_action')}</Btn>
+    <ul className="simple">{plans.filter(p=>p.current_date_>=today).sort((a,b)=>a.current_date_.localeCompare(b.current_date_)).map(p=><li key={p.id}><button className="link" onClick={()=>go({date:p.current_date_,domain:'worship',sub:'fasting'})}>{fmtDate(p.current_date_,lang)} · {t('ft_'+p.fast_type)}</button><Btn kind="ghost" onClick={()=>store.remove('items',p.id)}>{t('fast_unplan')}</Btn></li>)}</ul>
+  </Card>
+}
 function FastLogger({ date }: { date: string }) {
   const { t, store, profile } = useApp()
   const { id, row } = useFastLog(date)
@@ -204,7 +219,10 @@ function FastLogger({ date }: { date: string }) {
   const forbidden = reasons.some(r => r.kind === 'forbidden')
   const ramadan = reasons.some(r => r.key === 'ramadan')
   const excusedByCycle = useExcused(date)
-  const [type, setType] = useState<string>(row?.fast_type || (ramadan ? 'ramadan' : 'nafl'))
+  const planned = useRows('items', r => r.id === keyId('fast-intention',date), [date])[0]
+  const [picked, setType] = useState<string | null>(null)
+  const type = picked || row?.fast_type || planned?.fast_type || (ramadan ? 'ramadan' : 'nafl')
+  useEffect(() => setType(null), [date, planned?.fast_type])
   const set = (status: string | null) => {
     if (!status) return store.remove('prayer_logs', id)
     store.save('prayer_logs', { id, log_date: date, prayer_key: 'fast', status, fast_type: type, deleted_at: null })
@@ -217,17 +235,19 @@ function FastLogger({ date }: { date: string }) {
   </div>
 }
 export function FastingTodayCard({ date }: { date: string }) {
-  const { t, go, profile } = useApp()
+  const { t, go, profile, today } = useApp()
   const off = Number(profile.hijri_offset || 0)
   const reasons = fastingInfo(date, off)
   const { row } = useFastLog(date)
   const times = usePrayerTimes(date)
-  if (!reasons.length && !row) return null
+  const planned = useRows('items', r => r.id === keyId('fast-intention',date), [date])[0]
+  if (!reasons.length && !row && !planned) return <Card icon="🌙" title={t('fasting')}><Btn onClick={() => go({domain:'worship',sub:'fasting'})}>{t('fast_plan_action')}</Btn></Card>
   const ramadan = reasons.some(r => r.key === 'ramadan')
   return <Card title={t('fasting_today')} icon="🌙" action={<Btn kind="ghost" onClick={() => go({ domain: 'worship', sub: 'fasting' })}>›</Btn>}>
     <div className="chips">{reasons.map(r => <span key={r.key} className={`chip fast-${r.kind}`}>{t('fr_' + r.key)}</span>)}</div>
     {times && (ramadan || row?.status === 'done' || reasons.some(r => r.kind === 'sunnah')) && <p className="small">🌅 {t('suhoor_until')} <b>{times.fajr}</b> · 🌇 {t('iftar_at')} <b>{times.maghrib}</b></p>}
-    <FastLogger date={date} />
+    {planned && <p>{t('fast_intention')}: {t('ft_'+planned.fast_type)}</p>}
+    {date <= today ? <FastLogger date={date} /> : <p>{t('fast_plan_tip')}</p>}
   </Card>
 }
 function FastingTab() {
@@ -245,8 +265,9 @@ function FastingTab() {
     <Card title={`${t('fasting')} — ${fmtDate(nav.date, lang, { weekday: 'long', day: 'numeric', month: 'long' })}`} icon="🌙">
       <p><HijriBadge date={nav.date} /></p>
       <div className="chips">{fastingInfo(nav.date, off).map(r => <span key={r.key} className={`chip fast-${r.kind}`} title={r.ref}>{t('fr_' + r.key)}</span>)}</div>
-      <FastLogger date={nav.date} />
+      {nav.date <= today ? <FastLogger date={nav.date} /> : <p>{t('fast_plan_tip')}</p>}
     </Card>
+    <FastPlanner key={nav.date} date={nav.date} />
     <Card title={t('qada')} icon="📿">
       <div className="row around"><div className="stat"><b>{q.owed}</b><small>{t('qada_owed')}</small></div><div className="stat"><b>{q.made}</b><small>{t('qada_made')}</small></div><div className="stat"><b className={q.remaining ? 'warn' : 'pos'}>{q.remaining}</b><small>{t('remaining')}</small></div></div>
       <Field label={t('qada_carry')}><input type="number" min={0} className="num" value={profile.qada_carry || 0} onChange={e => setProfile({ qada_carry: Math.max(0, Number(e.target.value)) })} /></Field>
@@ -647,14 +668,18 @@ export function PlanScreen({ planId }: { planId: string }) {
       <Btn kind="ghost" onClick={() => setSettings(true)}>✎ {t('edit')}</Btn>
     </div>
     <h2>{plan.title} <small className="tag">{t('riwaya_' + plan.riwaya)}</small>{plan.status === 'done' && <small className="tag">🏆</small>}</h2>
+    {s && plan.track === 'wird' && <Card icon="📗" title={t('required_today')}><b>{s.tv.finished ? t('plan_finished') : s.tv.isPracticeDay ? rangeText(t,s.m,s.seq,s.tv.requiredFrom,s.tv.requiredTo) : t('not_practice_day')}</b><p>{t('wird_read_tip')}</p></Card>}
+    {s && plan.track === 'wird' && <Reader riwaya={plan.riwaya} scope={'plan:' + plan.id} plan={plan} planState={s} />}
+    <details open={plan.track !== 'wird'}><summary>{t('plan_details_history')}</summary>
     {s && <GoalCard plan={plan} s={s} onEdit={() => setSettings(true)} />}
     {s && <Card><PlanNumbers s={s} /></Card>}
     {s && <SurahBoard plan={plan} s={s} />}
     {s && plan.track === 'hifz' && <HifzReview plan={plan} s={s} />}
-    {s && <Reader riwaya={plan.riwaya} scope={'plan:' + plan.id} plan={plan} planState={s} />}
+    {s && plan.track !== 'wird' && <Reader riwaya={plan.riwaya} scope={'plan:' + plan.id} plan={plan} planState={s} />}
     {s && <Card title={t('history')} icon="🗂️">
       <ul className="simple small">{[...s.progress].sort((a, b) => b.log_date.localeCompare(a.log_date)).slice(0, 30).map(p => <li key={p.id}>{fmtDate(p.log_date, lang, { day: 'numeric', month: 'short' })}: {rangeText(t, s.m, s.seq, p.from_index, p.to_index)}</li>)}</ul>
     </Card>}
+    </details>
     {settings && <PlanForm track={plan.track} plan={plan} onClose={() => setSettings(false)} />}
   </div>
 }

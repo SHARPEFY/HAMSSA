@@ -4,6 +4,13 @@ type Dict = Record<string, string>
 const wd = (a: string[]) => Object.fromEntries(a.map((x, i) => ['wd_' + i, x]))
 
 export const AR: Dict = {
+  fast_plan_action: 'خطّطي ليوم صيام',
+  fast_plan_tip: 'اختاري التاريخ ونوع الصيام. تُحفظ النية فقط؛ سجّلي «صمتُ» بعد الصيام ليُحتسب القضاء.',
+  fast_unplan: 'إلغاء النية',
+  fast_intention: 'نية الصيام',
+  wird_read_tip: 'اضغطي آخر آية قرأتِها، ثم «أتممت حتى هذه الآية» لتسجيل القراءة. لحفظ الموضع فقط، اختاري «موضع توقفي هنا».',
+  plan_details_history: 'تفاصيل الخطة وسجل القراءة',
+
   return_thread: 'خيط العودة', return_hint: 'خطوة بقيت مفتوحة. اختاري ما يناسبكِ اليوم.',
   tagline: 'مساحة هادئة لإدارة حياتك وفهمها', email: 'البريد الإلكتروني', password: 'كلمة المرور', sign_in: 'دخول', sign_up: 'إنشاء الحساب', send_reset: 'إرسال رابط الاستعادة',
   have_account: 'لدي حساب', create_account: 'إنشاء حساب جديد', forgot_password: 'نسيت كلمة المرور؟', check_email_confirm: 'أرسلنا رسالة تأكيد إلى بريدك. افتحيها ثم عودي للدخول.',
@@ -2136,6 +2143,13 @@ export const AR: Dict = {
 }
 
 export const FR: Dict = {
+  fast_plan_action: 'Planifier un jeûne',
+  fast_plan_tip: 'Choisis une date et un type. Seule l’intention est enregistrée ; confirme le jeûne après l’avoir accompli pour comptabiliser un rattrapage.',
+  fast_unplan: 'Annuler l’intention',
+  fast_intention: 'Intention de jeûne',
+  wird_read_tip: 'Touche le dernier verset lu, puis confirme ta lecture. Pour garder seulement ta place, choisis le marque-page.',
+  plan_details_history: 'Détails du plan et historique',
+
   return_thread: 'Le fil de reprise', return_hint: 'Une étape est restée en suspens. À toi de choisir la suite.',
   tagline: 'Un espace calme pour organiser et comprendre ta vie', email: 'E-mail', password: 'Mot de passe', sign_in: 'Se connecter', sign_up: 'Créer le compte', send_reset: 'Envoyer le lien',
   have_account: 'J’ai un compte', create_account: 'Créer un compte', forgot_password: 'Mot de passe oublié ?', check_email_confirm: 'Un e-mail de confirmation t’a été envoyé. Ouvre-le puis reconnecte-toi.',
