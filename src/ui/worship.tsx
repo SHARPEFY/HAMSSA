@@ -697,7 +697,7 @@ export function Reader({ riwaya, scope, plan, planState }: { riwaya: Riwaya; sco
     const at = planState.seq.indexOf(i)
     const ptr = planState.tv.pointer
     if (at < ptr) return alert(t('already_completed'))
-    store.save('quran_progress', { plan_id: plan.id, log_date: nav.date, from_index: ptr, to_index: at + 1 })
+    store.save('quran_progress', { plan_id: plan.id, log_date: nav.date, from_index: ptr, to_index: at + 1, day_complete: at + 1 >= planState.tv.requiredTo })
     savePos(page, i); setSel(null)
   }
   return <div className={`reader ${night ? 'night' : ''}`}>

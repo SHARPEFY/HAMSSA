@@ -63,7 +63,7 @@ describe('push planning (encrypted reminders)', () => {
     const idFor = (...p: string[]) => p.join('|')
     const items = [{ id: 'a', kind: 'appointment', title: 'طبيبة', current_date_: '2026-12-07', original_date: '2026-12-07', start_time: '10:00', reminder: 60, status: 'open' }]
     const plans = [{ id: 'p', status: 'active', track: 'wird' }]
-    const progress = [{ plan_id: 'p', log_date: '2026-12-06', from_index: 0, to_index: 5 }]
+    const progress = [{ plan_id: 'p', log_date: '2026-12-06', from_index: 0, to_index: 5, day_complete: true }]
     const out = planPushes({ items, events: [], plans, progress, profile: { timezone: 'Africa/Algiers' }, today: '2026-12-06', now: new Date('2026-12-06T10:00:00Z'), days: 2, idFor, t: k => k })
     expect(out.find(p => p.id.startsWith('push|a'))!.fire_at).toBe('2026-12-07T08:00:00.000Z')
     expect(out.filter(p => p.id.startsWith('push-wird')).map(p => p.id)).toEqual(['push-wird|2026-12-07'])   // today done → no reminder

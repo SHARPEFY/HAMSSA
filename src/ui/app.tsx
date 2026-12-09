@@ -25,7 +25,7 @@ import { timesForProfile } from '../lib/prayer'
 import { needsOnboarding, Onboarding } from './onboarding'
 import { lifeForPush } from './lifepush'
 import { cycleStats, phaseOf } from '../lib/repro'
-import { planPushes, syncPushJobs } from '../lib/push'
+import { needsWird, planPushes, syncPushJobs } from '../lib/push'
 import { whisperData } from './hamasat'
 import { whisperOfDay } from '../content/library'
 import { WORLDS, worldOf } from '../lib/links'
@@ -361,7 +361,7 @@ function useReminders(ctx: Ctx) {
       }
       if (profile.notify_wird !== false && nm >= toMin(profile.wird_reminder_time || '20:00')!) {
         const plans = store.all('quran_plans').filter(p => p.status === 'active' && p.track === 'wird')
-        const doneToday = store.all('quran_progress').some(p => p.log_date === today)
+        const doneToday = !needsWird(plans, store.all('quran_progress'), today)
         if (plans.length && !doneToday) send(`wird:${today}`, '📗 ' + t('wird_reminder_title'), t('wird_reminder_body'))
       }
     }

@@ -13,6 +13,11 @@ import type { Store } from './store'
 import type { Row } from './tables'
 import { eveningWhisper, morningWhisper, type WhisperData } from './whispers'
 
+export function needsWird(plans: Row[], progress: Row[], date: string) {
+  return plans.some(p => !p.deleted_at && p.track === 'wird' && p.status === 'active' && (!p.start_date || p.start_date <= date)
+    && !progress.some(r => !r.deleted_at && r.plan_id === p.id && r.log_date === date && r.day_complete === true))
+}
+
 export const pushSupported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true
 
@@ -81,7 +86,7 @@ export function planPushes(o: { items: Row[]; events: Row[]; plans: Row[]; progr
     }
     if (profile.notify_wird !== false && plans.some(p => p.status === 'active' && p.track === 'wird' && !p.deleted_at)) {
       const time = profile.wird_reminder_time || '20:00'
-      const done = progress.some(p => !p.deleted_at && p.log_date === d)
+      const done = !needsWird(plans, progress, d)
       const fire = toInstant(d, time, tz)
       if (!done && !quiet(toMin(time)!) && new Date(fire) > now) out.push({ id: o.idFor('push-wird', d), fire_at: fire, tag: 'wird-' + d, title: '📗 ' + t('wird_reminder_title'), body: t('wird_reminder_body') })
     }

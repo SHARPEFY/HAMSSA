@@ -77,8 +77,9 @@ export function occurrencesOn(date: string, items: Row[], events: Row[], today: 
     const occ = it.original_date || due
     const ev = latest.get(`${it.id}|${occ}`)
     const status: Occurrence['status'] = it.status === 'done' ? 'done' : it.status === 'cancelled' ? 'cancelled' : 'open'
-    if (due === date) { out.push({ item: it, date, occurrenceDate: occ, status: status === 'open' && ev?.event === 'help' ? 'help' : status }); continue }
-    if (autoCarry && it.flexible !== false && it.kind !== 'appointment' && status === 'open' && due < today && date === today) {
+    const visible = status === 'open' && ['missed','excused','rest','help'].includes(ev?.event) ? ev!.event as EventKind : status
+    if (due === date) { out.push({ item: it, date, occurrenceDate: occ, status: visible }); continue }
+    if (autoCarry && it.flexible !== false && it.kind !== 'appointment' && (visible === 'open' || visible === 'help') && due < today && date === today) {
       out.push({ item: it, date, occurrenceDate: occ, status: 'open', carried: true, overdueDays: diffDays(due, today) })
     }
   }
@@ -183,6 +184,7 @@ export function trackerStats(days: string[], items: Row[], events: Row[], filter
     const d = e.at_date
     if (!daySet.has(d)) continue
     const s = per[d]
+    if (!it.recurrence && e.event === 'done' && latest.get(`${e.item_id}|${e.occurrence_date}`) !== e) { s.records.push(e); continue }
     if (e.event in s) (s as any)[e.event]++
     s.records.push(e)
   }

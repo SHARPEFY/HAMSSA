@@ -164,6 +164,7 @@ export function DayView() {
   const [add, setAdd] = useState(false)
   const [layout, setLayout] = useState(false)
   const [full, setFull] = useState(false)
+  const resume = d === today ? occ.find(o => o.item.kind === 'task' && (o.carried || o.item.postpone_count > 0) && ['open','help'].includes(o.status)) : undefined
   const pt = timesForProfile(profile, d)
   const dayCard = (k: string) => {
     switch (k) {
@@ -203,6 +204,7 @@ export function DayView() {
       <TopThree occ={untimed} day={d} limit={1} />
       <QuranTodayCard date={d} />
     </div> : <div className="grid2">
+      {resume && <Card icon="🌱" title={t('return_thread')}><p>{t('return_hint')}</p><ul className="occs"><OccRow o={resume} day={d} /></ul></Card>}
       {d === today && <ChallengeDone />}
       {enabledDomains(profile).includes('worship') && <RamadanDayCard date={d} />}
       {dayCardOrder(profile).map(k => <Fragment key={k}>{dayCard(k)}</Fragment>)}

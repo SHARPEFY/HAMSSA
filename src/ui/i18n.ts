@@ -4,6 +4,7 @@ type Dict = Record<string, string>
 const wd = (a: string[]) => Object.fromEntries(a.map((x, i) => ['wd_' + i, x]))
 
 export const AR: Dict = {
+  return_thread: 'خيط العودة', return_hint: 'خطوة بقيت مفتوحة. اختاري ما يناسبكِ اليوم.',
   tagline: 'مساحة هادئة لإدارة حياتك وفهمها', email: 'البريد الإلكتروني', password: 'كلمة المرور', sign_in: 'دخول', sign_up: 'إنشاء الحساب', send_reset: 'إرسال رابط الاستعادة',
   have_account: 'لدي حساب', create_account: 'إنشاء حساب جديد', forgot_password: 'نسيت كلمة المرور؟', check_email_confirm: 'أرسلنا رسالة تأكيد إلى بريدك. افتحيها ثم عودي للدخول.',
   reset_sent: 'أُرسل رابط الاستعادة إلى بريدك.', backend_not_configured: 'الخادم غير مُعدّ بعد. أدخلي بيانات مشروع Supabase أو جرّبي وضع الاختبار.',
@@ -19,8 +20,8 @@ export const AR: Dict = {
   conflicts: 'تعارضات تحتاج قرارك', conflicts_explain: 'عُدّل هذا العنصر من جهاز آخر قبل وصول تعديلك. لم نكتب فوق أي نسخة؛ اختاري ما يُعتمد.',
   conflicts_banner: '{n} تعارض يحتاج قرارك', my_version: 'نسختي', server_version: 'النسخة المحفوظة', keep_mine: 'اعتماد نسختي', keep_server: 'اعتماد المحفوظة',
   // domains
-  d_worship: 'عباداتي', d_hamasat: 'قلبي', d_health: 'صحتي', d_home: 'البيت', d_family: 'أهلي', d_budget: 'مالي', d_work: 'مشاريعي',
-  d_learning: 'تعلّمي', d_habits: 'عاداتي', d_paths: 'أحلامي وأهدافي', d_general: 'عام',
+  d_worship: 'عباداتي', d_hamasat: 'همساتي', d_health: 'صحتي', d_home: 'بيتي', d_family: 'عائلتي', d_budget: 'ميزانيتي', d_work: 'مشاريعي',
+  d_learning: 'تعلّمي', d_habits: 'عاداتي', d_paths: 'مساراتي', d_general: 'عام',
   // common
   add: 'إضافة', save: 'حفظ', cancel: 'إلغاء', delete: 'حذف', edit: 'تعديل', close: 'إغلاق', confirm: 'تأكيد', ok: 'موافق', done: 'تم', search: 'بحث', none: 'بدون',
   confirm_delete: 'نقل هذا العنصر إلى سلة المحذوفات؟ يمكن استرجاعه لاحقًا.', moved_to_trash: 'نُقل إلى سلة المحذوفات', restore: 'استرجاع', trash_empty: 'السلة فارغة',
@@ -1780,7 +1781,7 @@ export const AR: Dict = {
   mnt_savings: 'الادّخار',
   mnt_transactions: 'كل الحركات',
   mnt_zakat: 'زكاة المال',
-  pd_budget: 'لم تُسجَّل أي حركة مالية منذ أسبوع. هل تراخيتِ في المتابعة؟',
+  pd_budget: 'لم تُسجَّل أي حركة مالية منذ أسبوع. هل تودّين تسجيل حركة؟',
   pd_family: 'عدّة من أحبّتكِ ينتظرون اتصالكِ. هل هو بُعد؟',
   pd_hamasat: 'لم تكتبي ولم تسجّلي مشاعركِ منذ أسبوع.',
   pd_health: 'عاداتكِ الصحية متوقّفة منذ أيام.',
@@ -2135,6 +2136,7 @@ export const AR: Dict = {
 }
 
 export const FR: Dict = {
+  return_thread: 'Le fil de reprise', return_hint: 'Une étape est restée en suspens. À toi de choisir la suite.',
   tagline: 'Un espace calme pour organiser et comprendre ta vie', email: 'E-mail', password: 'Mot de passe', sign_in: 'Se connecter', sign_up: 'Créer le compte', send_reset: 'Envoyer le lien',
   have_account: 'J’ai un compte', create_account: 'Créer un compte', forgot_password: 'Mot de passe oublié ?', check_email_confirm: 'Un e-mail de confirmation t’a été envoyé. Ouvre-le puis reconnecte-toi.',
   reset_sent: 'Lien de réinitialisation envoyé.', backend_not_configured: 'Serveur non configuré. Saisis les identifiants Supabase ou essaie le mode test.',
@@ -2148,7 +2150,7 @@ export const FR: Dict = {
   conflicts: 'Conflits à résoudre', conflicts_explain: 'Cet élément a été modifié ailleurs avant l’arrivée de ta modification. Rien n’a été écrasé ; choisis la version à garder.',
   conflicts_banner: '{n} conflit(s) à résoudre', my_version: 'Ma version', server_version: 'Version enregistrée', keep_mine: 'Garder la mienne', keep_server: 'Garder l’enregistrée',
   d_worship: 'Mes adorations', d_hamasat: 'Mes murmures', d_health: 'Ma santé', d_home: 'Ma maison', d_family: 'Ma famille', d_budget: 'Mon budget', d_work: 'Travail & projets',
-  d_learning: 'Apprendre & enseigner', d_habits: 'Mes habitudes', d_paths: 'Rêves & objectifs', d_general: 'Général',
+  d_learning: 'Apprendre & enseigner', d_habits: 'Mes habitudes', d_paths: 'Mes parcours', d_general: 'Général',
   add: 'Ajouter', save: 'Enregistrer', cancel: 'Annuler', delete: 'Supprimer', edit: 'Modifier', close: 'Fermer', confirm: 'Confirmer', ok: 'OK', done: 'Fait', search: 'Rechercher', none: 'Aucun',
   confirm_delete: 'Mettre cet élément à la corbeille ? Il pourra être restauré.', moved_to_trash: 'Mis à la corbeille', restore: 'Restaurer', trash_empty: 'Corbeille vide',
   nothing_yet: 'Rien pour l’instant', nothing_found: 'Aucun résultat', title: 'Titre', title_required: 'Ajoute un titre', icon: 'Icône', date: 'Date', start: 'Début', end: 'Fin',
