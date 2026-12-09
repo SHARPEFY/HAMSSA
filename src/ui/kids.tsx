@@ -9,8 +9,9 @@ import { OccRow, ItemForm } from './items'
 import { occurrencesOn } from '../lib/agenda'
 import { useRecs, useSaveRec } from './records'
 import { Directory, KIDS_CATS } from './care'
+import { HifzReview, PlanForm } from './worship'
 
-const TABS = ['today', 'homework', 'timetable', 'school', 'growth', 'stars', 'hifz', 'letter'] as const
+const TABS = ['today', 'deen', 'hifz', 'homework', 'timetable', 'school', 'growth', 'stars', 'letter'] as const
 const JUZ_AMMA = ['النبأ', 'النازعات', 'عبس', 'التكوير', 'الانفطار', 'المطففين', 'الانشقاق', 'البروج', 'الطارق', 'الأعلى', 'الغاشية', 'الفجر', 'البلد', 'الشمس', 'الليل', 'الضحى', 'الشرح', 'التين', 'العلق', 'القدر', 'البينة', 'الزلزلة', 'العاديات', 'القارعة', 'التكاثر', 'العصر', 'الهمزة', 'الفيل', 'قريش', 'الماعون', 'الكوثر', 'الكافرون', 'النصر', 'المسد', 'الإخلاص', 'الفلق', 'الناس']
 
 export function KidsScreen() {
@@ -47,6 +48,7 @@ function KidSpace({ k, multi }: { k: Row; multi: boolean }) {
     {tab === 'growth' && <Growth k={k} />}
     {tab === 'stars' && <Stars k={k} />}
     {tab === 'hifz' && <Hifz k={k} />}
+    {tab === 'deen' && <KidDeen k={k} />}
     {tab === 'letter' && <Letter k={k} />}
   </div>
 }
@@ -165,6 +167,7 @@ function Hifz({ k }: { k: Row }) {
   const cycle = (name: string) => { const cur = st[name]; const next = !cur ? 'learning' : cur === 'learning' ? 'done' : undefined; const n = { ...st }; if (next) n[name] = next; else delete n[name]; store.save('people', { ...k, hifz: n }) }
   const done = Object.values(st).filter(v => v === 'done').length
   return <div className="grid2">
+    <KidHifzPlans k={k} />
     {profile.domains_enabled?.includes?.('worship') !== false && <Card title={t('kid_hifz')} icon="📗">
       <p className="muted small">{t('kid_hifz_hint', { n: done, of: JUZ_AMMA.length })}</p>
       <div className="hifz-grid">{[...JUZ_AMMA].reverse().map(n => <button key={n} className={`hz ${st[n] || ''}`} onClick={() => cycle(n)}>{n}</button>)}</div>
@@ -191,4 +194,59 @@ function Letter({ k }: { k: Row }) {
       : letter?.body && !edit ? <div className="sealed"><p>✉️ {t('capsule_sealed_until', { d: fmtDate(unlock, lang, { day: 'numeric', month: 'long', year: 'numeric' }) })}</p><Btn kind="ghost" onClick={() => setEdit(true)}>✏️ {t('kid_letter_add')}</Btn></div>
       : <AutoText rows={8} value={letter?.body || ''} placeholder={t('kid_letter_ph', { n: k.name })} onSave={v => store.save('journal_entries', { id, kind: 'journal', template: 'capsule', body: v, day: letter?.day || today, entry_at: letter?.entry_at || new Date().toISOString(), unlock_on: unlock, mentions: [k.id], tags: [] })} />}
   </Card>
+}
+
+function KidHifzPlans({ k }: { k: Row }) {
+  const { t, go } = useApp()
+  const plans = useRows('quran_plans', p => p.owner_id === k.id && p.status !== 'archived', [k.id])
+  const [add, setAdd] = useState(false)
+  return <>
+    {plans.map(p => <div key={p.id} className="kid-plan"><HifzReview plan={p} compact /><p className="center"><button className="link small" onClick={() => go({ domain: 'worship', sub: 'quran', id: 'plan:' + p.id })}>📗 {p.title} ›</button></p></div>)}
+    <Card title={t('hz_kid_plan')} icon="🧠"><p className="muted small">{t('hz_kid_plan_hint', { n: k.name })}</p><Btn kind="primary" onClick={() => setAdd(true)}>＋ {t('hz_kid_plan_btn', { n: k.name })}</Btn></Card>
+    {add && <PlanForm track="hifz" owner={k.id} onClose={() => setAdd(false)} onSaved={() => setAdd(false)} />}
+  </>
+}
+
+// ───────────── «ديني الصغير»: the child's prayers and lessons (each one earns stars) ─────────────
+const KID_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']
+const KID_LESSONS = Array.from({ length: 14 }, (_, i) => 'kl_' + (i + 1))
+function KidDeen({ k }: { k: Row }) {
+  const { t, today, store, toast, lang } = useApp()
+  const save = useSaveRec()
+  const age = ageOf(k.birth, today)
+  const logs = useRecs('kprayer', r => r.person_id === k.id, [k.id])
+  const done = (d: string, pk: string) => logs.find(r => r.current_date_ === d && r.prayer_key === pk)
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6))
+  const lessons: Record<string, string> = k.lessons || {}
+  const custom: string[] = k.custom_lessons || []
+  const [nl, setNl] = useState('')
+  const toggle = (pk: string) => {
+    const ex = done(today, pk)
+    if (ex) { store.remove('items', ex.id); return }
+    const id = crypto.randomUUID(), sid = crypto.randomUUID()
+    save('kprayer', { id, domain: 'kids', person_id: k.id, current_date_: today, prayer_key: pk, title: t('pr_' + pk) })
+    save('star', { id: sid, domain: 'kids', person_id: k.id, current_date_: today, title: '🕌 ' + t('pr_' + pk), points: 1 })
+    toast(`+1 ⭐ ${t('pr_' + pk)}`, () => { store.remove('items', id); store.remove('items', sid) })
+  }
+  const learn = (key: string, label: string) => {
+    if (lessons[key]) { const n = { ...lessons }; delete n[key]; store.save('people', { ...k, lessons: n }); return }
+    store.save('people', { ...k, lessons: { ...lessons, [key]: today } })
+    save('star', { domain: 'kids', person_id: k.id, current_date_: today, title: '📖 ' + label, points: 2 }); toast(`+2 ⭐ ${label}`)
+  }
+  const stage = !age ? '' : age.y < 7 ? t('kd_stage_little') : age.y < 10 ? t('kd_stage_7') : t('kd_stage_10')
+  return <div className="grid2">
+    <Card title={t('kd_prayers')} icon="🕌">
+      {stage && <p className="muted small">{stage}</p>}
+      <div className="kd-prayers">{KID_PRAYERS.map(pk => <button key={pk} className={`chip ${done(today, pk) ? 'on' : ''}`} onClick={() => toggle(pk)}>{done(today, pk) ? '✓ ' : ''}{t('pr_' + pk)}</button>)}</div>
+      <div className="kd-week">{week.map(d => { const n = KID_PRAYERS.filter(pk => done(d, pk)).length; return <div key={d} className="kd-day"><i style={{ height: `${n * 20}%` }} /><small>{fmtDate(d, lang, { weekday: 'narrow' })}</small></div> })}</div>
+      <p className="muted small">{t('kd_prayers_hint')}</p>
+    </Card>
+    <Card title={t('kd_lessons')} icon="📖">
+      <ul className="simple">{[...KID_LESSONS.map(key => ({ key, label: t(key) })), ...custom.map((c, i) => ({ key: 'c' + i, label: c }))].map(({ key, label }) => <li key={key}>
+        <label className="check"><input type="checkbox" checked={!!lessons[key]} onChange={() => learn(key, label)} />{label}</label>
+        {lessons[key] && <small className="muted">{fmtDate(lessons[key], lang, { day: 'numeric', month: 'short' })}</small>}</li>)}</ul>
+      <div className="row"><input value={nl} onChange={e => setNl(e.target.value)} placeholder={t('kd_lesson_ph')} /><Btn onClick={() => { if (nl.trim()) { store.save('people', { ...k, custom_lessons: [...custom, nl.trim()] }); setNl('') } }}>＋</Btn></div>
+      <p className="muted small">{t('kd_lessons_hint')}</p>
+    </Card>
+  </div>
 }

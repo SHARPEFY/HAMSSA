@@ -17,7 +17,7 @@ const when = (r: Row) => (r.done_at || r.created_at_local || null) as string | n
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']
 const REC_ICON: Record<string, [string, string]> = {
   contact: ['📞', 'family'], session: ['⏱️', 'work'], feed: ['🍼', 'health'], kicks: ['👣', 'health'], measure: ['📏', 'kids'],
-  grade: ['📝', 'learning'], star: ['⭐', 'kids'], clean: ['🧽', 'home'], meter: ['🔢', 'home'], knote: ['📝', 'learning'],
+  grade: ['📝', 'learning'], kprayer: ['🕌', 'kids'], star: ['⭐', 'kids'], clean: ['🧽', 'home'], meter: ['🔢', 'home'], knote: ['📝', 'learning'],
 }
 
 export function logEntries(date: string, d: LogData): LogEntry[] {
@@ -34,6 +34,7 @@ export function logEntries(date: string, d: LogData): LogEntry[] {
   }
   for (const q of d.quran) if (alive(q) && q.log_date === date) {
     const plan = d.plans.find(x => x.id === q.plan_id)
+    if (q.review_page) { out.push({ id: q.id, table: 'quran_progress', field: 'created_at_local', at: when(q), icon: q.grade === 'solid' ? '✅' : q.grade === 'slips' ? '〰️' : '🔁', key: 'lg_hifz_review', vars: { t: plan?.title || '', pg: q.review_page }, domain: 'worship' }); continue }
     out.push({ id: q.id, table: 'quran_progress', field: 'created_at_local', at: when(q), icon: '📗', key: 'lg_quran', vars: { t: plan?.title || '', n: Math.max(0, Number(q.to_index) - Number(q.from_index)) }, domain: 'worship' })
   }
   for (const x of d.tx) if (alive(x) && x.tx_date === date)

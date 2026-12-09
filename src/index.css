@@ -550,3 +550,12 @@ details.ps-sec>summary::-webkit-details-marker{display:none}
 .wm-node{cursor:pointer}.wm-sym{font-size:13px;fill:#fff;font-weight:700}.wm-label{font-size:10px;fill:currentColor}
 .wm-world{font-size:12px}
 .tag-head h2{margin:0 0 4px}
+.hz-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:12px;background:var(--bg2,rgba(0,0,0,.025));margin:4px 0}
+.hz-row.done{opacity:.55}.hz-pg{font-size:14px}
+.hz-btns{display:flex;gap:4px}.hz-btns button{width:36px;height:32px;border-radius:10px;border:1px solid var(--line);background:var(--card,#fff);font-size:15px;cursor:pointer}
+.circle-card{grid-column:1/-1}
+.kd-prayers{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.kd-week{display:flex;gap:6px;align-items:flex-end;height:70px;margin:8px 0}
+.kd-day{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.kd-day i{width:70%;background:var(--mauve,#9b7bb8);border-radius:6px 6px 2px 2px;min-height:3px}
+.kd-day small{font-size:10px;opacity:.7}
