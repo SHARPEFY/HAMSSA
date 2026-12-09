@@ -158,14 +158,11 @@ const BAG = ['bag_docs', 'bag_clothes', 'bag_nightwear', 'bag_hygiene', 'bag_pad
 function Pregnancy() {
   const { t, today, lang, profile, store } = useApp()
   const { r, setR, setMode } = useRepro()
-  const [appt, setAppt] = useState<any>(null), [born, setBorn] = useState(false), [ended, setEnded] = useState(false)
+  const [appt, setAppt] = useState<any>(null), [born, setBorn] = useState(false), [ended, setEnded] = useState(false), [editDates, setEditDates] = useState(false)
   const save = useSaveRec()
   const weights = useRecs('preg_weight').sort((a, b) => String(a.current_date_).localeCompare(String(b.current_date_)))
   const [w, setW] = useState('')
-  if (!r.lmp) return <Card title={t('rm2_pregnant')} icon="🤰"><p>{t('pg_setup')}</p>
-    <div className="row wrap"><Field label={t('pg_lmp')}><input type="date" max={today} onChange={e => e.target.value && setR({ lmp: e.target.value, due: dueFromLmp(e.target.value) })} /></Field>
-      <Field label={t('pg_due')}><input type="date" min={today} onChange={e => e.target.value && setR({ due: e.target.value, lmp: lmpFromDue(e.target.value) })} /></Field></div>
-    <p className="muted small">{t('pg_setup_hint')}</p></Card>
+  if (!r.lmp || editDates) return <PregSetup initial={r} onSave={(lmp, due) => { setR({ lmp, due }); setEditDates(false) }} onCancel={r.lmp ? () => setEditDates(false) : undefined} />
   const g = gestation(r.lmp, today)
   const due = r.due || dueFromLmp(r.lmp)
   const bag: Record<string, boolean> = r.bag || {}
@@ -175,7 +172,7 @@ function Pregnancy() {
       <p className="rm-big">{t('pg_trimester_' + g.trimester)}</p>
       <div className="fc-bar"><i style={{ width: `${Math.round(g.progress * 100)}%` }} /></div>
       <p>{t('pg_due_on')}: <b>{fmtDate(due, lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</b><br /><small className="muted">{hijriLabel(toHijri(due, Number(profile.hijri_offset || 0)), lang)} · {g.daysLeft > 0 ? t('in_days', { n: g.daysLeft }) : t('pg_term')}</small></p>
-      <p className="muted small">{t('pg_due_note')}</p>
+      <p className="muted small">{t('pg_due_note')} <button className="link" onClick={() => setEditDates(true)}>✎ {t('pg_edit_dates')}</button></p>
       <div className="row wrap"><Btn kind="primary" onClick={() => setBorn(true)}>👶 {t('pg_born')}</Btn><Btn kind="ghost" onClick={() => setEnded(true)}>{t('pg_ended')}</Btn></div>
     </Card>
     <Card title={t('pg_checks')} icon="🩺">
@@ -257,8 +254,8 @@ function Postpartum() {
   const { r, setR, setMode } = useRepro()
   const save = useSaveRec()
   const feeds = useRecs('feed').sort((a, b) => String(b.at).localeCompare(String(a.at)))
-  const [appt, setAppt] = useState<any>(null)
-  if (!r.birth) return <Card title={t('rm2_postpartum')} icon="👶"><Field label={t('pp_birth_date')}><input type="date" max={today} onChange={e => e.target.value && setR({ birth: e.target.value })} /></Field></Card>
+  const [appt, setAppt] = useState<any>(null), [editBirth, setEditBirth] = useState(false)
+  if (!r.birth || editBirth) return <DateSetup title={t('rm2_postpartum')} icon="👶" label={t('pp_birth_date')} max={today} initial={r.birth || ''} onSave={d => { setR({ birth: d }); setEditBirth(false) }} onCancel={r.birth ? () => setEditBirth(false) : undefined} />
   const pp = postpartum(r.birth, today)
   const nifasDay = r.nifas_end ? null : pp.day <= NIFAS_MAX ? pp.day : null
   const side = nextSide(feeds)
@@ -268,7 +265,7 @@ function Postpartum() {
   const feed = (s: string) => save('feed', { domain: 'health', title: s, side: s, at: new Date().toISOString(), current_date_: today })
   return <div className="grid2">
     <Card className="preg-hero" title={t('pp_day', { n: pp.day })} icon="👶">
-      <p>{t('pp_born_on', { d: fmtDate(r.birth, lang, { day: 'numeric', month: 'long', year: 'numeric' }) })}</p>
+      <p>{t('pp_born_on', { d: fmtDate(r.birth, lang, { day: 'numeric', month: 'long', year: 'numeric' }) })} <button className="link" onClick={() => setEditBirth(true)}>✎</button></p>
       {nifasDay ? <><p className="rm-big">{t('pp_nifas_day', { n: nifasDay, max: NIFAS_MAX })}</p>
         <Btn onClick={() => setR({ nifas_end: today })}>🤍 {t('pp_nifas_ended')}</Btn>
         <p className="muted small">{t('pp_nifas_note')}</p></> : r.nifas_end ? <p className="small">✓ {t('pp_nifas_done', { d: fmtDate(r.nifas_end, lang, { day: 'numeric', month: 'short' }) })} <button className="link" onClick={() => setR({ nifas_end: null })}>{t('undo')}</button></p> : null}
@@ -289,4 +286,27 @@ function Postpartum() {
     <RedFlags kind="postpartum" />
     {appt && <AppointmentForm initial={appt} onClose={() => setAppt(null)} />}
   </div>
+}
+
+/** Dates are confirmed with a button (iOS fills a date input as soon as the picker opens). */
+function DateSetup({ title, icon, label, max, min, initial, onSave, onCancel }: { title: string; icon: string; label: string; max?: string; min?: string; initial: string; onSave: (d: string) => void; onCancel?: () => void }) {
+  const { t } = useApp()
+  const [d, setD] = useState(initial)
+  return <Card title={title} icon={icon}>
+    <Field label={label}><input type="date" max={max} min={min} value={d} onChange={e => setD(e.target.value)} /></Field>
+    <div className="row end">{onCancel && <Btn onClick={onCancel}>{t('cancel')}</Btn>}<Btn kind="primary" disabled={!d} onClick={() => onSave(d)}>{t('save')}</Btn></div>
+  </Card>
+}
+function PregSetup({ initial, onSave, onCancel }: { initial: Record<string, any>; onSave: (lmp: string, due: string) => void; onCancel?: () => void }) {
+  const { t, today, lang } = useApp()
+  const [lmp, setLmp] = useState<string>(initial.lmp || ''), [due, setDue] = useState<string>(initial.due || '')
+  return <Card title={t('rm2_pregnant')} icon="🤰"><p>{t('pg_setup')}</p>
+    <div className="row wrap">
+      <Field label={t('pg_lmp')}><input type="date" max={today} value={lmp} onChange={e => { setLmp(e.target.value); if (e.target.value) setDue(dueFromLmp(e.target.value)) }} /></Field>
+      <Field label={t('pg_due')}><input type="date" value={due} onChange={e => { setDue(e.target.value); if (e.target.value) setLmp(lmpFromDue(e.target.value)) }} /></Field>
+    </div>
+    {lmp && <p className="small">🤰 {t('pg_week', { w: gestation(lmp, today).weeks, d: gestation(lmp, today).rem })} · {t('pg_due_on')}: {fmtDate(due || dueFromLmp(lmp), lang, { day: 'numeric', month: 'long', year: 'numeric' })}</p>}
+    <p className="muted small">{t('pg_setup_hint')}</p>
+    <div className="row end">{onCancel && <Btn onClick={onCancel}>{t('cancel')}</Btn>}<Btn kind="primary" disabled={!lmp} onClick={() => onSave(lmp, due || dueFromLmp(lmp))}>{t('save')}</Btn></div>
+  </Card>
 }

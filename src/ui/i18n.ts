@@ -1046,6 +1046,7 @@ export const AR: Dict = {
   pw_error: 'خطأ',
   pw_error_fail: 'حدث خطأ',
   pw_error_fix: 'صوّري هذه الشاشة وأرسليها لي.',
+  pg_edit_dates: 'تعديل التواريخ',
   ...wd(['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']),
 }
 
@@ -2077,6 +2078,7 @@ export const FR: Dict = {
   pw_error: 'Erreur',
   pw_error_fail: 'Une erreur est survenue',
   pw_error_fix: 'Envoie-moi une capture de cet écran.',
+  pg_edit_dates: 'Modifier les dates',
   ...wd(['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']),
 }
 
