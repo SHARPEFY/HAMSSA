@@ -18,7 +18,7 @@ export interface Ctx {
   back: () => void
   setProfile: (patch: Record<string, any>) => void
   signOut: () => void
-  toast: (msg: string) => void
+  toast: (msg: string, undo?: () => void) => void
 }
 export const AppCtx = createContext<Ctx>(null as any)
 export const useApp = () => useContext(AppCtx)

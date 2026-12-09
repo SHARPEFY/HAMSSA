@@ -141,7 +141,7 @@ function Stars({ k }: { k: Row }) {
   const [nb, setNb] = useState({ t: '', p: 1 }), [nr, setNr] = useState({ t: '', c: 10 })
   return <div className="grid2">
     <Card title={t('kt_stars')} icon="⭐"><p className="rm-big center">⭐ {total}</p>
-      <div className="chips">{behaviours.map(b => <button key={b.t} className="chip" onClick={() => { save('star', { domain: 'kids', person_id: k.id, current_date_: today, title: b.t, points: b.p }); toast(`+${b.p} ⭐`) }}>{b.t} +{b.p}</button>)}</div>
+      <div className="chips">{behaviours.map(b => <button key={b.t} className="chip" onClick={() => { const id = crypto.randomUUID(); save('star', { id, domain: 'kids', person_id: k.id, current_date_: today, title: b.t, points: b.p }); toast(`+${b.p} ⭐ ${b.t}`, () => store.remove('items', id)) }}>{b.t} +{b.p}</button>)}</div>
       <details><summary className="muted small">{t('kid_edit_behaviours')}</summary>
         <ul className="simple small">{behaviours.map((b, i) => <li key={i}>{b.t} (+{b.p}) <button className="link" onClick={() => store.save('people', { ...k, behaviours: behaviours.filter((_, j) => j !== i) })}>✕</button></li>)}</ul>
         <div className="row"><input value={nb.t} onChange={e => setNb({ ...nb, t: e.target.value })} placeholder={t('kid_behaviour_ph')} /><input type="number" className="num" min={1} value={nb.p} onChange={e => setNb({ ...nb, p: Number(e.target.value) })} /><Btn onClick={() => { if (nb.t) { store.save('people', { ...k, behaviours: [...behaviours, nb] }); setNb({ t: '', p: 1 }) } }}>＋</Btn></div>

@@ -28,7 +28,7 @@ export function SpaceBar() {
     <div className="space-bar">
       <button className={!current ? 'on' : ''} onClick={() => setCurrent(null)}>🌐 {t('sp_all')}</button>
       {spaces.map(s => <button key={s.id} className={current?.id === s.id ? 'on' : ''} style={{ '--sc': s.color || COLORS[0] } as any} onClick={() => setCurrent(s.id)}>{s.icon || '🏢'} {s.title}</button>)}
-      <button onClick={() => setForm({ icon: '🏢', title: '', skind: 'company', color: COLORS[spaces.length % COLORS.length] })} aria-label={t('sp_new')}>＋</button>
+      <button onClick={() => setForm({ icon: '🏢', title: '', skind: 'company', color: COLORS[spaces.length % COLORS.length] })} aria-label={t('sp_new')}>＋ {t('sp_space_short')}</button>
     </div>
     {current && <div className="space-band" style={{ background: current.color || COLORS[0] }}>
       <span>{t('sp_you_are_in')} <b>{current.icon} {current.title}</b></span>

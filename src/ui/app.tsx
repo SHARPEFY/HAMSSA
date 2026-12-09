@@ -211,7 +211,7 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
   const tz = profile.timezone || 'Africa/Algiers'
   const [today, setToday] = useState(() => todayIn(tz))
   const [nav, setNav] = useState<Nav>(() => parseHash(todayIn(tz)))
-  const [toastMsg, setToastMsg] = useState<string | null>(null)
+  const [toastMsg, setToastMsg] = useState<{ m: string; undo?: () => void } | null>(null)
   const t = useMemo(() => makeT(lang), [lang])
 
   useEffect(() => { localStorage.setItem('lang', lang); document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr' }, [lang])
@@ -245,7 +245,7 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
   const ctx: Ctx = {
     store, profile, lang, t, today, tz, nav, go, back: () => history.back(),
     setProfile: patch => store.save('profiles', { ...profile, ...patch }),
-    signOut, toast: m => { setToastMsg(m); setTimeout(() => setToastMsg(null), 2600) },
+    signOut, toast: (m, undo) => { setToastMsg({ m, undo }); clearTimeout((window as any).__toastT); (window as any).__toastT = setTimeout(() => setToastMsg(null), undo ? 5000 : 2600) },
   }
   // prayer-anchored tasks: every view resolves their clock time from the saved location
   setAnchorTimes(profile.prayer_location ? (d: string) => timesForProfile(profile, d) : null)
@@ -289,7 +289,7 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
           <span>{vw === 'month' ? '🗓️' : vw === 'week' ? '📅' : '☀️'}</span><small>{t('nav_' + vw)}</small></button>)}
         <button onClick={() => go({ view: 'day', date: today })} className="today-btn"><span>◎</span><small>{t('today')}</small></button>
       </nav>
-      {toastMsg && <div className="toast">{toastMsg}</div>}
+      {toastMsg && <div className="toast">{toastMsg.m}{toastMsg.undo && <button className="toast-undo" onClick={() => { toastMsg.undo!(); setToastMsg(null) }}>{t('undo')}</button>}</div>}
     </div>
   </AppCtx.Provider>
 }

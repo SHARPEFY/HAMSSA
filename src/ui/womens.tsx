@@ -250,7 +250,7 @@ function ContractionTimer() {
 
 // ───────────── after birth ─────────────
 function Postpartum() {
-  const { t, today, lang, profile, setProfile } = useApp()
+  const { t, today, lang, profile, setProfile, toast, store } = useApp()
   const { r, setR, setMode } = useRepro()
   const save = useSaveRec()
   const feeds = useRecs('feed').sort((a, b) => String(b.at).localeCompare(String(a.at)))
@@ -262,7 +262,7 @@ function Postpartum() {
   const last = feeds[0]
   const sinceMin = last ? Math.round((Date.now() - new Date(last.at).getTime()) / 60000) : null
   const todayFeeds = feeds.filter(f => String(f.at).slice(0, 10) === today).length
-  const feed = (s: string) => save('feed', { domain: 'health', title: s, side: s, at: new Date().toISOString(), current_date_: today })
+  const feed = (s: string) => { const id = crypto.randomUUID(); save('feed', { id, domain: 'health', title: s, side: s, at: new Date().toISOString(), current_date_: today }); toast('🍼 ' + t('side_' + s), () => store.remove('items', id)) }
   return <div className="grid2">
     <Card className="preg-hero" title={t('pp_day', { n: pp.day })} icon="👶">
       <p>{t('pp_born_on', { d: fmtDate(r.birth, lang, { day: 'numeric', month: 'long', year: 'numeric' }) })} <button className="link" onClick={() => setEditBirth(true)}>✎</button></p>

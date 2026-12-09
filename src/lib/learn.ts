@@ -135,6 +135,7 @@ export function projectHealth(p: Row, tasks: Row[], today: string, lastActivity?
     expected = Math.min(1, gone / total)
     if (progress + 0.15 < expected) return { h: 'at_risk', progress, expected }
   }
-  if (p.status === 'active' && lastActivity && diffDays(lastActivity, today) > 14) return { h: 'idle', progress, expected }
+  const begun = p.start || String(p.created_at || '').slice(0, 10) || today
+  if (p.status === 'active' && lastActivity && diffDays(lastActivity, today) > 14 && diffDays(begun, today) > 14) return { h: 'idle', progress, expected }
   return { h: 'on_track', progress, expected }
 }

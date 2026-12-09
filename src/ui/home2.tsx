@@ -14,14 +14,14 @@ const ZONE_TEMPLATES: [string, string, number, number][] = [ // key, icon, caden
 ]
 
 export function Zones() {
-  const { t, today, lang, toast } = useApp()
+  const { t, today, lang, toast, store } = useApp()
   const zones = useRecs('zone'), log = useRecs('clean')
   const people = useRows('people')
   const save = useSaveRec()
   const [mins, setMins] = useState<number | null>(null)
   const last = (id: string) => log.filter(l => l.parent_id === id).map(l => l.current_date_ as string).sort().pop()
   const st = zones.map(z => ({ z, last: last(z.id), fresh: freshness(last(z.id), Number(z.cadence || 7), today) })).sort((a, b) => a.fresh - b.fresh)
-  const done = (z: Row) => { save('clean', { domain: 'home', title: z.title, parent_id: z.id, current_date_: today, minutes: Number(z.minutes || 15), person_id: z.person_id || null }); toast('✨ ' + z.title) }
+  const done = (z: Row) => { const id = crypto.randomUUID(); save('clean', { id, domain: 'home', title: z.title, parent_id: z.id, current_date_: today, minutes: Number(z.minutes || 15), person_id: z.person_id || null }); toast('✨ ' + z.title, () => store.remove('items', id)) }
   const pick = mins ? powerClean(st.map(s => ({ id: s.z.id, minutes: Number(s.z.minutes || 15), fresh: s.fresh })), mins) : []
   const share = choreShare(log, today.slice(0, 7) + '-01')
   const total = Object.values(share).reduce((a, b) => a + b, 0)
@@ -48,13 +48,14 @@ export function Zones() {
 }
 
 function ZoneAdd({ zones }: { zones: Row[] }) {
-  const { t } = useApp()
+  const { t, toast, store } = useApp()
   const people = useRows('people')
   const save = useSaveRec()
   const [edit, setEdit] = useState<any>(null)
   const have = new Set(zones.map(z => z.tpl))
   return <>
-    <div className="chips">{ZONE_TEMPLATES.filter(z => !have.has(z[0])).map(([k, ic, c, m]) => <button key={k} className="chip" onClick={() => save('zone', { domain: 'home', tpl: k, icon: ic, title: t('zone_' + k), cadence: c, minutes: m })}>{ic} {t('zone_' + k)} ＋</button>)}
+    {ZONE_TEMPLATES.some(z => !have.has(z[0])) && <p className="small muted">{t('hz_add_hint')}</p>}
+    <div className="chips">{ZONE_TEMPLATES.filter(z => !have.has(z[0])).map(([k, ic, c, m]) => <button key={k} className="chip" onClick={() => { const id = crypto.randomUUID(); save('zone', { id, domain: 'home', tpl: k, icon: ic, title: t('zone_' + k), cadence: c, minutes: m }); toast(t('hz_added', { x: t('zone_' + k) }), () => store.remove('items', id)) }}>{ic} {t('zone_' + k)} ＋</button>)}
       <button className="chip" onClick={() => setEdit({ icon: '✨', title: '', cadence: 7, minutes: 15 })}>✏️ {t('hz_custom')}</button></div>
     {zones.length > 0 && <details><summary className="muted small">{t('hz_edit')}</summary>{zones.map(z => <p key={z.id}><button className="link" onClick={() => setEdit(z)}>{z.icon} {z.title}</button></p>)}</details>}
     {edit && <Modal title={t('hz_zone')} onClose={() => setEdit(null)}><div className="form">

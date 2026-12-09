@@ -56,10 +56,10 @@ export function FamilyScreen() {
 }
 
 function QuickContact({ person, onDone }: { person: Row; onDone?: () => void }) {
-  const { t, today, toast } = useApp()
+  const { t, today, toast, store } = useApp()
   const save = useSaveRec()
   return <span className="qc">{CONTACT.map(([k, ic]) => <button key={k} className="icon-btn" title={t('ct_' + k)} aria-label={t('ct_' + k)}
-    onClick={e => { e.stopPropagation(); save('contact', { domain: 'family', title: t('ct_' + k), person_id: person.id, how: k, current_date_: today }); toast(t('fam_logged', { n: person.name })); onDone?.() }}>{ic}</button>)}</span>
+    onClick={e => { e.stopPropagation(); const id = crypto.randomUUID(); save('contact', { id, domain: 'family', title: t('ct_' + k), person_id: person.id, how: k, current_date_: today }); toast(t('fam_logged', { n: person.name }), () => store.remove('items', id)); onDone?.() }}>{ic}</button>)}</span>
 }
 
 function PersonForm({ onClose, person }: { onClose: () => void; person?: any }) {

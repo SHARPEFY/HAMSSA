@@ -8,7 +8,6 @@ import { backlinks, daysLeft, examPlan, fitSession, goldenHours, isDue, krProgre
 import { timesForProfile } from '../lib/prayer'
 import type { Row } from '../lib/tables'
 import { AutoText, Btn, Card, Chips, Empty, Field, Modal, Ring, fmtDate, fmtMoney, useApp, useRows } from './core'
-import { ItemForm } from './items'
 import { useRecs, useSaveRec } from './records'
 import { DeleteRec } from './home2'
 import { HealthBadge, SpaceBar, SpaceHome, SpacesOverview, spaceOf, useProjectHealth, useSpace } from './spaces'
@@ -80,35 +79,28 @@ function Projects({ domain }: { domain: string }) {
   const projects = useRecs('project')
   const sessions = useRecs('session')
   const health = useProjectHealth()
-  const save = useSaveRec()
   const [filter, setFilter] = useState<string>('active')
-  const [n, setN] = useState(''), [sp, setSp] = useState<string>('')
+  const [creating, setCreating] = useState(false)
   if (nav.id && projects.some(p => p.id === nav.id)) return <ProjectView p={projects.find(p => p.id === nav.id)!} />
   const time = timeByProject(sessions, projects, today.slice(0, 7) + '-01')
   const inScope = projects.filter(p => !current || p.space_id === current.id)
+  const count = (st: string) => inScope.filter(p => st === 'all' || (p.status || 'active') === st).length
   const list = inScope.filter(p => filter === 'all' || (p.status || 'active') === filter)
-  const target = current?.id || sp
-  const needSpace = spaces.length > 0 && !target
-  const create = () => {
-    if (!n.trim() || needSpace) return
-    const space = spaces.find(x => x.id === target)
-    save('project', { domain, title: n.trim(), status: 'active', icon: space?.icon || (domain === 'work' ? '💼' : '📚'), space_id: target || null, start: today, rate: space?.rate || null, phases: [] }); setN('')
-  }
-  // grouped by space when looking at all spaces
   const groups = current ? [{ s: current, ps: list }] : [...spaces.map(s => ({ s, ps: list.filter(p => p.space_id === s.id) })), { s: null as Row | null, ps: list.filter(p => !spaceOf(p, spaces)) }].filter(g => g.ps.length)
   return <div>
-    <div className="row wrap"><input value={n} onChange={e => setN(e.target.value)} placeholder={t('ws_new_project')} onKeyDown={e => e.key === 'Enter' && create()} />
-      {!current && spaces.length > 0 && <select value={sp} onChange={e => setSp(e.target.value)} className={needSpace && n ? 'need' : ''}><option value="">{t('sp_choose')}</option>{spaces.map(x => <option key={x.id} value={x.id}>{x.icon} {x.title}</option>)}</select>}
-      <Btn kind="primary" disabled={!n.trim() || needSpace} onClick={create}>＋</Btn></div>
-    {needSpace && n && <p className="warn small">⚠ {t('sp_need_space')}</p>}
-    <Chips options={[...PSTATUS, 'all'] as const} value={filter as any} onChange={v => setFilter(v)} render={o => t('ps_' + o)} />
+    <Btn kind="primary" className="wide" onClick={() => setCreating(true)}>＋ {t('ws_new_project_btn')}</Btn>
+    <div className="filter-row"><small className="muted">{t('show')}:</small>
+      {[...PSTATUS, 'all'].map(st => <button key={st} className={`fchip ${filter === st ? 'on' : ''}`} onClick={() => setFilter(st)}>{t('ps_' + st)} <b>{count(st)}</b></button>)}</div>
     {groups.length ? groups.map(g => <div key={g.s?.id || 'none'}>
-      {!current && <h4 className="sp-h" style={{ color: g.s?.color }}>{g.s ? `${g.s.icon} ${g.s.title}` : '⚠️ ' + t('sp_orphans')}</h4>}
-      <div className="people">{g.ps.map(p => { const h = health(p); return <Card key={p.id} onClick={() => go({ id: p.id })} title={<>{p.icon || '💼'} {p.title}</>} className="proj-card">
-        <HealthBadge h={h.h} />
-        <div className="bal-track"><i style={{ width: `${Math.round(h.progress * 100)}%` }} /></div>
-        <small className="muted">{p.deadline ? '⏳ ' + fmtDate(p.deadline, lang, { day: 'numeric', month: 'short' }) + ' · ' : ''}{Math.round((time.get(p.id)?.minutes || 0) / 6) / 10} {t('h_month')}</small>
-      </Card> })}</div></div>) : <Empty>{t('ws_no_projects')}</Empty>}
+      {!current && spaces.length > 0 && <h4 className="sp-h" style={{ color: g.s?.color }}>{g.s ? `${g.s.icon} ${g.s.title}` : '⚠️ ' + t('sp_orphans')}</h4>}
+      <div className="proj-list">{g.ps.map(p => { const h = health(p); return <button key={p.id} className="proj-row" onClick={() => go({ id: p.id })}>
+        <span className="pr-ic">{p.icon || '💼'}</span>
+        <span className="pr-main"><b>{p.title}</b><small className="muted">{t('ps_' + (p.status || 'active'))}{p.deadline ? ' · ⏳ ' + fmtDate(p.deadline, lang, { day: 'numeric', month: 'short' }) : ''}{time.get(p.id)?.minutes ? ` · ⏱️ ${Math.round(time.get(p.id)!.minutes / 6) / 10} h` : ''}</small>
+          <span className="bal-track"><i style={{ width: `${Math.round(h.progress * 100)}%` }} /></span></span>
+        <HealthBadge h={h.h} /><span className="pr-go">‹</span>
+      </button> })}</div></div>)
+      : <Empty>{inScope.length ? t('ws_none_in_filter') : t('ws_no_projects_hint')}</Empty>}
+    {creating && <Modal title={'＋ ' + t('ws_new_project_btn')} onClose={() => setCreating(false)}><ProjectForm p={{ domain, status: 'active', id: '' as any, icon: current?.icon || (domain === 'work' ? '💼' : '📚'), space_id: current?.id || null, start: today, phases: [] }} onClose={() => setCreating(false)} onCreated={id => { setCreating(false); go({ id }) }} /></Modal>}
   </div>
 }
 
@@ -121,10 +113,10 @@ function ProjectView({ p }: { p: Row }) {
   const tasks = useRows('items', i => i.parent_id === p.id && i.kind === 'task', [p.id])
   const sessions = useRecs('session', s => s.parent_id === p.id, [p.id])
   const phases: string[] = p.phases || []
-  const [phase, setPhase] = useState<string>('all'), [np, setNp] = useState('')
-  const [nt, setNt] = useState(''), [form, setForm] = useState<any>(null), [edit, setEdit] = useState(false)
+  const [phase, setPhase] = useState<string>('all')
+  const [taskForm, setTaskForm] = useState<any>(null), [edit, setEdit] = useState(false), [phaseForm, setPhaseForm] = useState(false), [view, setView] = useState<'board' | 'list'>('list')
   const stageOf = (x: Row) => x.status === 'done' ? 'done' : (x.stage || 'todo')
-  const move = (x: Row, st: string) => store.save('items', { ...x, stage: st, status: st === 'done' ? 'done' : 'open' })
+  const move = (x: Row, st: string) => { const before = { ...x }; store.save('items', { ...x, stage: st, status: st === 'done' ? 'done' : 'open' }); toast(t('st_moved_' + st), () => store.save('items', before)) }
   const shown = tasks.filter(x => phase === 'all' || (x.phase || '') === phase)
   const mins = sessions.reduce((a, s) => a + Number(s.minutes || 0), 0)
   const unbilled = sessions.filter(s => !s.billed).reduce((a, s) => a + Number(s.minutes || 0), 0)
@@ -136,57 +128,129 @@ function ProjectView({ p }: { p: Row }) {
     sessions.filter(s => !s.billed).forEach(s => store.save('items', { ...s, billed: today }))
     toast(t('ws_billed', { a: fmtMoney(amount, cur, lang) }))
   }
-  const addTask = () => { if (!nt.trim()) return; store.save('items', { kind: 'task', domain: p.domain || 'work', parent_id: p.id, space_id: p.space_id || null, icon: space?.icon || p.icon, title: nt.trim(), stage: 'todo', phase: phase === 'all' ? (phases[0] || null) : phase, current_date_: null, original_date: null }); setNt('') }
   const done = tasks.filter(x => x.status === 'done').length
+  const newTask = () => setTaskForm({ phase: phase === 'all' ? (phases[0] || '') : phase })
+  const TaskRow = ({ x }: { x: Row }) => { const st = stageOf(x); return <li className={`task-row st-${st}`}>
+    <button className="tr-check" onClick={() => move(x, st === 'done' ? 'todo' : 'done')} aria-label={t('st_done')}>{st === 'done' ? '✓' : ''}</button>
+    <span className="tr-main" onClick={() => setTaskForm(x)}><b>{x.title}</b><small className="muted">{[x.phase, x.current_date_ ? '📅 ' + fmtDate(x.current_date_, lang, { day: 'numeric', month: 'short' }) : '', x.priority === 'critical' ? '🔴' : x.priority === 'important' ? '🟠' : ''].filter(Boolean).join(' · ')}</small></span>
+    {st !== 'done' && <button className={`tr-doing ${st === 'doing' ? 'on' : ''}`} onClick={() => move(x, st === 'doing' ? 'todo' : 'doing')}>{st === 'doing' ? '◐ ' + t('st_doing') : '▶ ' + t('st_start')}</button>}
+  </li> }
   return <div>
     <div className="crumbs"><Btn kind="ghost" onClick={() => go({ id: undefined })}>‹ {t('ws_projects')}</Btn>{space && <button className="link" style={{ color: space.color }} onClick={() => { setCurrent(space.id); go({ sub: 'dash', id: undefined }) }}>{space.icon} {space.title}</button>}</div>
-    <h2>{p.icon || '💼'} {p.title} <Btn kind="ghost" onClick={() => setEdit(true)}>✎</Btn></h2>
-    <p className="muted"><HealthBadge h={health.h} /> · {t('ps_' + (p.status || 'active'))}{p.client ? ' · ' + p.client : ''}{p.deadline ? ' · ⏳ ' + fmtDate(p.deadline, lang, { day: 'numeric', month: 'long' }) + ` (${t('in_days', { n: daysLeft(p.deadline, today) })})` : ''}</p>
+    <Card className="proj-head">
+      <h2>{p.icon || '💼'} {p.title}</h2>
+      <p className="muted small"><HealthBadge h={health.h} /> · {t('ps_' + (p.status || 'active'))}{p.client ? ' · ' + p.client : ''}{p.deadline ? ' · ⏳ ' + fmtDate(p.deadline, lang, { day: 'numeric', month: 'long' }) + ` (${t('in_days', { n: daysLeft(p.deadline, today) })})` : ''}</p>
+      <div className="row"><span className="bal-track grow"><i style={{ width: `${Math.round(health.progress * 100)}%` }} /></span><small>{done}/{tasks.length}</small></div>
+      <div className="action-row">
+        <Btn kind="primary" onClick={newTask}>＋ {t('ws_add_task')}</Btn>
+        <Btn onClick={() => setPhaseForm(true)}>＋ {t('ws_add_phase')}</Btn>
+        <Btn onClick={() => go({ sub: 'focus', id: p.id })}>⏱️ {t('ws_focus')}</Btn>
+        <Btn onClick={() => setEdit(true)}>✎ {t('edit')}</Btn>
+      </div>
+    </Card>
     {!space && spaces.length > 0 && <p className="warn-box small">⚠ {t('sp_orphan_project')}</p>}
     {health.h === 'at_risk' && <p className="warn-box small">🟠 {t('hl_at_risk_explain', { a: Math.round(health.progress * 100), b: Math.round((health.expected || 0) * 100) })}</p>}
     {health.h === 'no_plan' && <p className="warn-box small">⚪ {t('hl_no_plan_explain')}</p>}
     <Card title={t('ws_next_action')} icon="➡️"><AutoText rows={1} value={p.next_action || ''} placeholder={t('ws_next_action_ph')} onSave={v => save('project', { ...p, next_action: v })} /></Card>
-    <div className="row wrap phases">
-      <button className={`chip ${phase === 'all' ? 'on' : ''}`} onClick={() => setPhase('all')}>{t('ph_all')} ({tasks.length})</button>
-      {phases.map(ph => { const ts = tasks.filter(x => x.phase === ph); return <button key={ph} className={`chip ${phase === ph ? 'on' : ''}`} onClick={() => setPhase(ph)}>{ph} ({ts.filter(x => x.status === 'done').length}/{ts.length})</button> })}
-      <input className="ph-in" value={np} onChange={e => setNp(e.target.value)} placeholder={t('ph_new')} onKeyDown={e => { if (e.key === 'Enter' && np.trim() && !phases.includes(np.trim())) { save('project', { ...p, phases: [...phases, np.trim()] }); setNp('') } }} />
+    <div className="filter-row">
+      <button className={`fchip ${phase === 'all' ? 'on' : ''}`} onClick={() => setPhase('all')}>{t('ph_all')} <b>{tasks.length}</b></button>
+      {phases.map(ph => { const ts = tasks.filter(x => x.phase === ph); return <button key={ph} className={`fchip ${phase === ph ? 'on' : ''}`} onClick={() => setPhase(ph)}>{ph} <b>{ts.filter(x => x.status === 'done').length}/{ts.length}</b></button> })}
+      <span className="grow" /><button className="fchip" onClick={() => setView(view === 'list' ? 'board' : 'list')}>{view === 'list' ? '▦ ' + t('ws_board') : '☰ ' + t('ws_list')}</button>
     </div>
-    <div className="kanban">{STAGES.map(st => <div key={st} className="kb-col"><h5>{t('st_' + st)} <small>{shown.filter(x => stageOf(x) === st).length}</small></h5>
-      {shown.filter(x => stageOf(x) === st).map(x => <div key={x.id} className="kb-card"><span onClick={() => setForm(x)}>{x.title}{x.phase && phase === 'all' ? <small className="tag">{x.phase}</small> : null}{x.current_date_ ? <small className="muted"> · {fmtDate(x.current_date_, lang, { day: 'numeric', month: 'short' })}</small> : null}</span>
-        <span className="kb-move">{STAGES.filter(s2 => s2 !== st).map(s2 => <button key={s2} className="icon-btn" onClick={() => move(x, s2)} title={t('st_' + s2)}>{s2 === 'todo' ? '○' : s2 === 'doing' ? '◐' : '✓'}</button>)}</span></div>)}
-      {st === 'todo' && <div className="row"><input value={nt} onChange={e => setNt(e.target.value)} placeholder={t('phase_or_task')} onKeyDown={e => e.key === 'Enter' && addTask()} /><Btn onClick={addTask}>＋</Btn></div>}
-    </div>)}</div>
-    <p className="muted small">{t('ws_kanban_hint')}</p>
+    {view === 'list' ? <Card>
+      {STAGES.map(st => { const l = shown.filter(x => stageOf(x) === st); if (!l.length) return null; return <div key={st}><h5 className="st-h">{t('st_' + st)} <small className="muted">{l.length}</small></h5><ul className="task-list">{l.map(x => <TaskRow key={x.id} x={x} />)}</ul></div> })}
+      {!shown.length && <Empty>{t('ws_no_tasks_hint')}</Empty>}
+      <Btn kind="ghost" onClick={newTask}>＋ {t('ws_add_task')}</Btn>
+    </Card> : <div className="kanban">{STAGES.map(st => <div key={st} className="kb-col"><h5>{t('st_' + st)} <small>{shown.filter(x => stageOf(x) === st).length}</small></h5>
+      {shown.filter(x => stageOf(x) === st).map(x => <div key={x.id} className="kb-card" onClick={() => setTaskForm(x)}><b>{x.title}</b>{x.phase ? <small className="tag">{x.phase}</small> : null}
+        <span className="kb-move" onClick={e => e.stopPropagation()}>{st !== 'todo' && <button className="mini-btn" onClick={() => move(x, st === 'done' ? 'doing' : 'todo')}>‹</button>}{st !== 'done' && <button className="mini-btn" onClick={() => move(x, st === 'todo' ? 'doing' : 'done')}>›</button>}</span></div>)}
+    </div>)}</div>}
     <div className="grid2">
       <Card title={t('ws_time')} icon="⏱️">
-        <p>{t('ws_time_total', { h: Math.round(mins / 6) / 10 })} · {done}/{tasks.length} {t('tasks')}</p>
+        <p>{t('ws_time_total', { h: Math.round(mins / 6) / 10 })}</p>
         {rate ? <><p>{t('ws_unbilled', { h: Math.round(unbilled / 6) / 10, a: fmtMoney(Math.round((unbilled / 60) * rate * 100) / 100, cur, lang) })}</p>
           {unbilled > 0 && <Btn onClick={bill}>💰 {t('ws_bill')}</Btn>}</> : <p className="muted small">{t('ws_rate_hint')}</p>}
-        <Btn kind="ghost" onClick={() => go({ sub: 'focus', id: p.id })}>⏱️ {t('ws_start_focus')}</Btn>
       </Card>
       <Card title={t('notes')} icon="📝"><AutoText rows={5} value={p.notes || ''} placeholder={t('notes_ideas')} onSave={v => save('project', { ...p, notes: v })} /></Card>
     </div>
-    {form && <ItemForm initial={form} onClose={() => setForm(null)} />}
-    {edit && <Modal title={p.title} onClose={() => setEdit(false)}><ProjectForm p={p} onClose={() => setEdit(false)} /></Modal>}
+    {taskForm && <TaskForm p={p} space={space} initial={taskForm} onClose={() => setTaskForm(null)} />}
+    {phaseForm && <PhaseForm p={p} onClose={() => setPhaseForm(false)} />}
+    {edit && <Modal title={'✎ ' + p.title} onClose={() => setEdit(false)}><ProjectForm p={p} onClose={() => setEdit(false)} /></Modal>}
   </div>
 }
-function ProjectForm({ p, onClose }: { p: Row; onClose: () => void }) {
-  const { t, go, store } = useApp()
+
+/** Add / edit a project task with explicit fields and Save / Cancel. */
+function TaskForm({ p, space, initial, onClose }: { p: Row; space: Row | null; initial: Row; onClose: () => void }) {
+  const { t, store, toast } = useApp()
+  const phases: string[] = p.phases || []
+  const [f, setF] = useState<any>({ title: '', priority: 'normal', stage: 'todo', ...initial })
+  const set = (patch: any) => setF({ ...f, ...patch })
+  const isNew = !f.id
+  const submit = (again = false) => {
+    if (!f.title?.trim()) return
+    store.save('items', { kind: 'task', domain: p.domain || 'work', parent_id: p.id, space_id: p.space_id || null, icon: space?.icon || p.icon, original_date: f.current_date_ || null, ...f, title: f.title.trim(), status: f.stage === 'done' ? 'done' : 'open' })
+    toast(isNew ? t('ws_task_added') : t('saved'))
+    if (again) setF({ title: '', priority: 'normal', stage: 'todo', phase: f.phase }); else onClose()
+  }
+  return <Modal title={isNew ? '＋ ' + t('ws_add_task') : '✎ ' + t('ws_task')} onClose={onClose}><div className="form">
+    <Field label={t('ws_task_title')}><input autoFocus value={f.title} onChange={e => set({ title: e.target.value })} placeholder={t('ws_task_ph')} onKeyDown={e => e.key === 'Enter' && submit(isNew)} /></Field>
+    {phases.length > 0 && <Field label={t('ws_phase')}><select value={f.phase || ''} onChange={e => set({ phase: e.target.value || null })}><option value="">—</option>{phases.map(ph => <option key={ph} value={ph}>{ph}</option>)}</select></Field>}
+    <Field label={t('ws_stage')}><div className="seg3">{STAGES.map(st => <button key={st} className={f.stage === st || (st === 'done' && f.status === 'done') ? 'on' : ''} onClick={() => set({ stage: st })}>{t('st_' + st)}</button>)}</div></Field>
+    <div className="row"><Field label={t('ws_due')}><input type="date" value={f.current_date_ || ''} onChange={e => set({ current_date_: e.target.value || null })} /></Field>
+      <Field label={t('priority')}><select value={f.priority || 'normal'} onChange={e => set({ priority: e.target.value })}><option value="normal">{t('p_normal')}</option><option value="important">🟠 {t('p_important')}</option><option value="critical">🔴 {t('p_critical')}</option></select></Field></div>
+    <p className="muted small">{t('ws_due_hint')}</p>
+    <Field label={t('notes')}><textarea rows={2} value={f.notes || ''} onChange={e => set({ notes: e.target.value })} /></Field>
+    <div className="row end">
+      {!isNew && <Btn kind="danger" onClick={() => { const before = { ...f }; store.remove('items', f.id); toast(t('deleted'), () => store.restore?.('items', before.id)); onClose() }}>{t('delete')}</Btn>}
+      <Btn onClick={onClose}>{t('cancel')}</Btn>
+      {isNew && <Btn onClick={() => submit(true)}>{t('ws_save_add_another')}</Btn>}
+      <Btn kind="primary" disabled={!f.title?.trim()} onClick={() => submit(false)}>{t('save')}</Btn>
+    </div>
+  </div></Modal>
+}
+function PhaseForm({ p, onClose }: { p: Row; onClose: () => void }) {
+  const { t, store } = useApp()
+  const save = useSaveRec()
+  const phases: string[] = p.phases || []
+  const [n, setN] = useState('')
+  const add = () => { const v = n.trim(); if (v && !phases.includes(v)) { save('project', { ...p, phases: [...phases, v] }); setN('') } }
+  const remove = (ph: string) => { if (!confirm(t('ph_remove_confirm', { n: ph }))) return; save('project', { ...p, phases: phases.filter(x => x !== ph) }); for (const x of store.all('items').filter((i: Row) => i.parent_id === p.id && i.phase === ph)) store.save('items', { ...x, phase: null }) }
+  const moveUp = (i: number) => { if (!i) return; const a = [...phases]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save('project', { ...p, phases: a }) }
+  return <Modal title={t('ws_phases')} onClose={onClose}><div className="form">
+    <p className="muted small">{t('ws_phases_hint')}</p>
+    <ul className="layout-list">{phases.map((ph, i) => <li key={ph}><span>{i + 1}. {ph}</span><span className="row"><button className="icon-btn" disabled={!i} onClick={() => moveUp(i)}>▲</button><button className="icon-btn" onClick={() => remove(ph)}>✕</button></span></li>)}</ul>
+    <Field label={t('ws_new_phase')}><input autoFocus value={n} onChange={e => setN(e.target.value)} placeholder={t('ws_phase_ph')} onKeyDown={e => e.key === 'Enter' && add()} /></Field>
+    <div className="row end"><Btn onClick={onClose}>{t('done')}</Btn><Btn kind="primary" disabled={!n.trim()} onClick={add}>＋ {t('add')}</Btn></div>
+  </div></Modal>
+}
+function ProjectForm({ p, onClose, onCreated }: { p: Row; onClose: () => void; onCreated?: (id: string) => void }) {
+  const { t, go, store, toast } = useApp()
   const { spaces } = useSpace()
   const save = useSaveRec()
   const [f, setF] = useState<any>(p)
+  const isNew = !p.id
+  const needSpace = spaces.length > 0 && !f.space_id
   const submit = () => {
-    save('project', f)
-    if (f.space_id !== p.space_id) for (const x of store.all('items').filter((i: Row) => i.parent_id === p.id)) store.save('items', { ...x, space_id: f.space_id || null })
-    onClose()
+    if (!f.title?.trim() || needSpace) return
+    const id = f.id || crypto.randomUUID()
+    const space = spaces.find(s => s.id === f.space_id)
+    save('project', { ...f, id, title: f.title.trim(), rate: f.rate ?? space?.rate ?? null })
+    if (!isNew && f.space_id !== p.space_id) for (const x of store.all('items').filter((i: Row) => i.parent_id === p.id)) store.save('items', { ...x, space_id: f.space_id || null })
+    toast(isNew ? t('ws_project_created') : t('saved'))
+    if (isNew) onCreated?.(id); else onClose()
   }
   return <div className="form">
-    <div className="row"><Field label={t('icon')}><input className="icon-in" value={f.icon || ''} onChange={e => setF({ ...f, icon: e.target.value })} /></Field><Field label={t('title')}><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></Field></div>
-    {spaces.length > 0 && <Field label={t('sp_space')}><select value={f.space_id || ''} onChange={e => setF({ ...f, space_id: e.target.value || null })}><option value="">—</option>{spaces.map(s => <option key={s.id} value={s.id}>{s.icon} {s.title}</option>)}</select></Field>}
-    <Chips options={PSTATUS} value={f.status || 'active'} onChange={v => setF({ ...f, status: v })} render={o => t('ps_' + o)} />
+    <div className="row"><Field label={t('icon')}><input className="icon-in" value={f.icon || ''} onChange={e => setF({ ...f, icon: e.target.value })} /></Field><Field label={t('ws_project_name')}><input autoFocus={isNew} value={f.title || ''} onChange={e => setF({ ...f, title: e.target.value })} placeholder={t('ws_project_name_ph')} /></Field></div>
+    {spaces.length > 0 && <Field label={t('sp_space') + ' *'}><select className={needSpace ? 'need' : ''} value={f.space_id || ''} onChange={e => setF({ ...f, space_id: e.target.value || null })}><option value="">{t('sp_choose')}</option>{spaces.map(s => <option key={s.id} value={s.id}>{s.icon} {s.title}</option>)}</select></Field>}
+    {needSpace && <p className="warn small">⚠ {t('sp_need_space')}</p>}
+    <Field label={t('ws_status')}><div className="seg4">{PSTATUS.map(st => <button key={st} className={(f.status || 'active') === st ? 'on' : ''} onClick={() => setF({ ...f, status: st })}>{t('ps_' + st)}</button>)}</div></Field>
     <div className="row"><Field label={t('ws_start_date')}><input type="date" value={f.start || ''} onChange={e => setF({ ...f, start: e.target.value || null })} /></Field><Field label={t('ws_deadline')}><input type="date" value={f.deadline || ''} onChange={e => setF({ ...f, deadline: e.target.value || null })} /></Field></div>
     <div className="row"><Field label={t('ws_client')}><input value={f.client || ''} onChange={e => setF({ ...f, client: e.target.value })} /></Field><Field label={t('ws_rate')}><input type="number" min={0} className="num" value={f.rate || ''} onChange={e => setF({ ...f, rate: Number(e.target.value) || null })} /></Field></div>
-    <div className="row end"><DeleteRec id={p.id} onDone={() => { onClose(); go({ id: undefined }) }} /><Btn kind="primary" onClick={submit}>{t('save')}</Btn></div>
+    <div className="row end">
+      {!isNew && <DeleteRec id={p.id} onDone={() => { onClose(); go({ id: undefined }) }} />}
+      <Btn onClick={onClose}>{t('cancel')}</Btn>
+      <Btn kind="primary" disabled={!f.title?.trim() || needSpace} onClick={submit}>{isNew ? t('ws_create') : t('save')}</Btn>
+    </div>
   </div>
 }
 
