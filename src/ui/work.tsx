@@ -12,97 +12,135 @@ import { useRecs, useSaveRec } from './records'
 import { DeleteRec } from './home2'
 import { HealthBadge, SpaceBar, SpaceHome, SpacesOverview, spaceOf, useProjectHealth, useSpace } from './spaces'
 
-const TABS = ['dash', 'projects', 'focus', 'study', 'cards', 'grades', 'notes', 'reading', 'goals'] as const
-type Tab = typeof TABS[number]
 const STAGES = ['todo', 'doing', 'done'] as const
+const WORK_TABS = ['dash', 'projects', 'focus', 'notes', 'goals'] as const
+const LEARN_TABS = ['dash', 'study', 'focus', 'cards', 'grades', 'notes', 'reading'] as const
 
+/** Work and learning are two different worlds: work = organisations/spaces → projects → tasks; learning = what I learn, how and when. */
 export function WorkStudyScreen({ domain }: { domain: 'work' | 'learning' }) {
   const { t, nav, go, profile } = useApp()
   const tracks = useRecs('subject')
+  const work = domain === 'work'
   const showGrades = isAcademicStage(profile.learn_profile?.stage) || profile.learn_profile?.focus === 'academic' || tracks.some(x => x.ltype === 'academic')
-  const tab = ((TABS as readonly string[]).includes(nav.sub || '') ? nav.sub : 'dash') as Tab
+  const tabs: readonly string[] = work ? WORK_TABS : LEARN_TABS.filter(k => k !== 'grades' || showGrades)
+  const tab = tabs.includes(nav.sub || '') ? nav.sub! : 'dash'
+  const px = work ? 'wk_' : 'ln_'
   return <div>
-    <SpaceBar />
-    <div className="ws-tabs">{TABS.filter(k => k !== 'grades' || showGrades).map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k, id: undefined }, true)}>{t('ws_' + k)}</button>)}</div>
-    {tab === 'dash' && <Dashboard domain={domain} />}
-    {tab === 'projects' && <Projects domain={domain} />}
-    {tab === 'focus' && <Focus />}
-    {tab === 'study' && <Study />}
-    {tab === 'cards' && <Cards />}
-    {tab === 'grades' && <Grades />}
-    {tab === 'notes' && <Notes />}
-    {tab === 'reading' && <Reading />}
-    {tab === 'goals' && <Goals />}
+    {work && <SpaceBar />}
+    <div className="ws-tabs">{tabs.map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k, id: undefined }, true)}>{t(px + k)}</button>)}</div>
+    {work ? <>
+      {tab === 'dash' && <Dashboard />}
+      {tab === 'projects' && <Projects domain="work" />}
+      {tab === 'focus' && <Focus domain="work" />}
+      {tab === 'notes' && <Notes domain="work" />}
+      {tab === 'goals' && <Goals />}
+    </> : <>
+      {tab === 'dash' && <LearnDashboard />}
+      {tab === 'study' && <Study />}
+      {tab === 'focus' && <Focus domain="learning" />}
+      {tab === 'cards' && <Cards />}
+      {tab === 'grades' && <Grades />}
+      {tab === 'notes' && <Notes domain="learning" />}
+      {tab === 'reading' && <Reading />}
+    </>}
   </div>
 }
 
 // ───────────── dashboard ─────────────
-function Dashboard({ domain }: { domain: string }) {
+function Dashboard() {
   const { current } = useSpace()
-  return current ? <SpaceHome s={current} /> : <><SpacesOverview /><AllDashboard domain={domain} /></>
+  return current ? <SpaceHome s={current} /> : <><SpacesOverview /><WorkDashboard /></>
 }
-function AllDashboard({ domain }: { domain: string }) {
+const isWorkSession = (s: Row) => s.domain !== 'learning'
+function WorkDashboard() {
   const { t, today, lang, go } = useApp()
-  const sessions = useRecs('session'), cards = useRecs('card'), projects = useRecs('project'), exams = useRecs('exam'), subjects = useRecs('subject'), goals = useRecs('goal')
+  const sessions = useRecs('session', isWorkSession), projects = useRecs('project', p => p.domain !== 'learning'), goals = useRecs('goal')
+  const week = weekDays(today)
+  const todayMin = sessions.filter(s => s.current_date_ === today).reduce((a, s) => a + Number(s.minutes || 0), 0)
+  const weekMin = sessions.filter(s => week.includes(s.current_date_)).reduce((a, s) => a + Number(s.minutes || 0), 0)
+  const activeN = projects.filter(p => (p.status || 'active') === 'active').length
+  const golden = goldenHours(sessions).slice(0, 3)
+  const deadlines = [
+    ...projects.filter(p => p.deadline && p.status !== 'done').map(p => ({ k: 'p', id: p.id, title: (p.icon || '💼') + ' ' + p.title, d: p.deadline })),
+    ...goals.filter(g => g.deadline && g.deadline >= today).map(g => ({ k: 'g', id: g.id, title: '🎯 ' + g.title, d: g.deadline })),
+  ].filter(x => daysLeft(x.d, today)! <= 21).sort((a, b) => a.d.localeCompare(b.d))
+  const next = projects.filter(p => (p.status || 'active') === 'active').map(p => ({ p, n: p.next_action })).filter(x => x.n)
+  return <div className="grid2">
+    <Card title={t('ws_today')} icon="📊">
+      <div className="row around">
+        <div className="stat"><b className="rm-big">{activeN}</b><small>{t('wk_active_projects')}</small></div>
+        <div className="stat"><b className="rm-big">{todayMin}</b><small>{t('ws_min_today')}</small></div>
+        <div className="stat"><b className="rm-big">{Math.round(weekMin / 6) / 10}</b><small>{t('ws_hours_week')}</small></div>
+      </div>
+      <div className="row wrap"><Btn kind="primary" onClick={() => go({ sub: 'focus' })}>⏱️ {t('ws_start_focus')}</Btn><Btn onClick={() => go({ sub: 'projects' })}>💼 {t('wk_projects')}</Btn></div>
+    </Card>
+    <Card title={t('ws_deadlines')} icon="⏳">{deadlines.length ? <ul className="simple">{deadlines.map(x => { const n = daysLeft(x.d, today)!; return <li key={x.k + x.id} className={n <= 3 ? 'warn' : ''} onClick={() => x.k === 'p' && go({ sub: 'projects', id: x.id })}><b>{n === 0 ? t('today') : t('in_days', { n })}</b> — {x.title} <small className="muted">{fmtDate(x.d, lang, { day: 'numeric', month: 'short' })}</small></li> })}</ul> : <Empty>{t('ws_no_deadlines')}</Empty>}</Card>
+    <Card title={t('ws_next_actions')} icon="➡️">{next.length ? <ul className="simple">{next.map(x => <li key={x.p.id} onClick={() => go({ sub: 'projects', id: x.p.id })}>{x.p.icon || '💼'} <b>{x.p.title}</b>: {x.n}</li>)}</ul> : <p className="muted small">{t('ws_next_hint')}</p>}</Card>
+    <Card title={t('ws_golden')} icon="🌟">{golden.length ? <><ul className="simple">{golden.map(g => <li key={g.hour}><b dir="ltr">{String(g.hour).padStart(2, '0')}:00</b> — {t('ws_quality')} {g.avg}/5 · {g.sessions} {t('ws_sessions')}</li>)}</ul><p className="muted small">{t('ws_golden_hint')}</p></> : <p className="muted small">{t('ws_golden_empty')}</p>}</Card>
+    <p className="muted small">{t('ws_intro_work')}</p>
+  </div>
+}
+
+function LearnDashboard() {
+  const { t, today, lang, go, profile } = useApp()
+  const sessions = useRecs('session', s => s.domain === 'learning'), cards = useRecs('card'), exams = useRecs('exam'), tracks = useRecs('subject', x => x.status !== 'done')
+  if (!profile.learn_profile?.stage) return <LearnProfileForm />
   const week = weekDays(today)
   const todayMin = sessions.filter(s => s.current_date_ === today).reduce((a, s) => a + Number(s.minutes || 0), 0)
   const weekMin = sessions.filter(s => week.includes(s.current_date_)).reduce((a, s) => a + Number(s.minutes || 0), 0)
   const due = cards.filter(c => isDue(c, today)).length
   const days = new Set([...sessions.map(s => s.current_date_), ...cards.filter(c => c.last_review).map(c => c.last_review)])
   const streak = studyStreak(days, today)
-  const golden = goldenHours(sessions).slice(0, 3)
-  const deadlines = [
-    ...projects.filter(p => p.deadline && p.status !== 'done').map(p => ({ k: 'p', id: p.id, title: '💼 ' + p.title, d: p.deadline })),
-    ...exams.filter(e => e.current_date_ >= today).map(e => ({ k: 'e', id: e.id, title: '📝 ' + (subjects.find(s => s.id === e.parent_id)?.title || '') + ' — ' + e.title, d: e.current_date_ })),
-    ...goals.filter(g => g.deadline && g.deadline >= today).map(g => ({ k: 'g', id: g.id, title: '🎯 ' + g.title, d: g.deadline })),
-  ].filter(x => daysLeft(x.d, today)! <= 21).sort((a, b) => a.d.localeCompare(b.d))
-  const next = projects.filter(p => p.status === 'active').map(p => ({ p, n: p.next_action })).filter(x => x.n)
+  const wd = new Date(today + 'T12:00:00').getDay()
+  const todays = tracks.filter(x => x.schedule === 'fixed' && (x.days || []).includes(wd))
+  const behind = tracks.filter(x => x.schedule !== 'fixed' && Number(x.hours_week) > 0).map(x => ({ x, m: sessions.filter(s => s.parent_id === x.id && week.includes(s.current_date_)).reduce((a, s) => a + Number(s.minutes || 0), 0) })).filter(o => o.m < Number(o.x.hours_week) * 60)
+  const upcoming = exams.filter(e => e.current_date_ >= today && daysLeft(e.current_date_, today)! <= 30).sort((a, b) => a.current_date_.localeCompare(b.current_date_))
   return <div className="grid2">
-    <Card title={t('ws_today')} icon="📊">
+    <Card title={t('ln_dash')} icon="📚">
       <div className="row around">
         <div className="stat"><b className="rm-big">{todayMin}</b><small>{t('ws_min_today')}</small></div>
         <div className="stat"><b className="rm-big">{Math.round(weekMin / 6) / 10}</b><small>{t('ws_hours_week')}</small></div>
         <div className="stat"><b className="rm-big">{streak}</b><small>{t('ws_streak')}</small></div>
       </div>
-      <div className="row wrap"><Btn kind="primary" onClick={() => go({ sub: 'focus' })}>⏱️ {t('ws_start_focus')}</Btn>{due > 0 && <Btn onClick={() => go({ sub: 'cards' })}>🃏 {t('ws_cards_due', { n: due })}</Btn>}</div>
+      <div className="row wrap"><Btn kind="primary" onClick={() => go({ sub: 'focus' })}>⏱️ {t('ln_focus')}</Btn>{due > 0 && <Btn onClick={() => go({ sub: 'cards' })}>🃏 {t('ws_cards_due', { n: due })}</Btn>}</div>
     </Card>
-    <Card title={t('ws_deadlines')} icon="⏳">{deadlines.length ? <ul className="simple">{deadlines.map(x => { const n = daysLeft(x.d, today)!; return <li key={x.k + x.id} className={n <= 3 ? 'warn' : ''}><b>{n === 0 ? t('today') : t('in_days', { n })}</b> — {x.title} <small className="muted">{fmtDate(x.d, lang, { day: 'numeric', month: 'short' })}</small></li> })}</ul> : <Empty>{t('ws_no_deadlines')}</Empty>}</Card>
-    <Card title={t('ws_next_actions')} icon="➡️">{next.length ? <ul className="simple">{next.map(x => <li key={x.p.id} onClick={() => go({ sub: 'projects', id: x.p.id })}>{x.p.icon || '💼'} <b>{x.p.title}</b>: {x.n}</li>)}</ul> : <p className="muted small">{t('ws_next_hint')}</p>}</Card>
-    <Card title={t('ws_golden')} icon="🌟">{golden.length ? <><ul className="simple">{golden.map(g => <li key={g.hour}><b dir="ltr">{String(g.hour).padStart(2, '0')}:00</b> — {t('ws_quality')} {g.avg}/5 · {g.sessions} {t('ws_sessions')}</li>)}</ul><p className="muted small">{t('ws_golden_hint')}</p></> : <p className="muted small">{t('ws_golden_empty')}</p>}</Card>
-    <p className="muted small">{t(domain === 'work' ? 'ws_intro_work' : 'ws_intro_learning')}</p>
+    <Card title={t('ln_today_slots')} icon="📅">{todays.length ? <ul className="simple">{todays.map(x => <li key={x.id} onClick={() => go({ sub: 'study', id: x.id })}>{x.icon || ltIcon(x.ltype)} <b>{x.title}</b>{x.time ? ' — ' + x.time : ''}</li>)}</ul> : <p className="muted small">{t('ln_no_slots')}</p>}</Card>
+    <Card title={t('ln_week_flex')} icon="🌊">{behind.length ? <ul className="simple">{behind.map(({ x, m }) => <li key={x.id} onClick={() => go({ sub: 'study', id: x.id })}>{x.icon || ltIcon(x.ltype)} <b>{x.title}</b> <small className="muted">{t('lt_week_progress', { a: Math.round(m / 6) / 10, b: x.hours_week })}</small></li>)}</ul> : <p className="muted small">{tracks.length ? t('ln_flex_ok') : t('lt_empty')}</p>}</Card>
+    {upcoming.length > 0 && <Card title={t('ws_exams')} icon="📝"><ul className="simple">{upcoming.map(e => { const n = daysLeft(e.current_date_, today)!; return <li key={e.id} className={n <= 3 ? 'warn' : ''}><b>{n === 0 ? t('today') : t('in_days', { n })}</b> — {tracks.find(s => s.id === e.parent_id)?.title} · {e.title} <small className="muted">{fmtDate(e.current_date_, lang, { day: 'numeric', month: 'short' })}</small></li> })}</ul></Card>}
+    <Btn className="wide" onClick={() => go({ sub: 'study' })}>📚 {t('ln_study')} ({tracks.length})</Btn>
   </div>
 }
 
 // ───────────── projects ─────────────
 const PSTATUS = ['idea', 'active', 'paused', 'done'] as const
+const PORDER: [string, string][] = [['active', '🚀'], ['idea', '💡'], ['paused', '⏸️'], ['done', '✅']]
 function Projects({ domain }: { domain: string }) {
   const { t, nav, go, today, lang } = useApp()
   const { spaces, current } = useSpace()
-  const projects = useRecs('project')
+  const projects = useRecs('project', p => p.domain !== 'learning')
   const sessions = useRecs('session')
   const health = useProjectHealth()
-  const [filter, setFilter] = useState<string>('active')
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<string | null>(null)
   if (nav.id && projects.some(p => p.id === nav.id)) return <ProjectView p={projects.find(p => p.id === nav.id)!} />
   const time = timeByProject(sessions, projects, today.slice(0, 7) + '-01')
   const inScope = projects.filter(p => !current || p.space_id === current.id)
-  const count = (st: string) => inScope.filter(p => st === 'all' || (p.status || 'active') === st).length
-  const list = inScope.filter(p => filter === 'all' || (p.status || 'active') === filter)
-  const groups = current ? [{ s: current, ps: list }] : [...spaces.map(s => ({ s, ps: list.filter(p => p.space_id === s.id) })), { s: null as Row | null, ps: list.filter(p => !spaceOf(p, spaces)) }].filter(g => g.ps.length)
+  const row = (p: Row) => { const h = health(p); const sp = !current && spaces.length > 0 ? spaceOf(p, spaces) : null
+    return <button key={p.id} className="proj-row" onClick={() => go({ id: p.id })}>
+      <span className="pr-ic">{p.icon || '💼'}</span>
+      <span className="pr-main"><b>{p.title}</b><small className="muted">{sp ? sp.icon + ' ' + sp.title : ''}{p.deadline ? (sp ? ' · ' : '') + '⏳ ' + fmtDate(p.deadline, lang, { day: 'numeric', month: 'short' }) : ''}{time.get(p.id)?.minutes ? ` · ⏱️ ${Math.round(time.get(p.id)!.minutes / 6) / 10} h` : ''}{p.next_action && (p.status || 'active') === 'active' ? ' · ➡️ ' + p.next_action : ''}</small>
+        {(p.status || 'active') === 'active' && <span className="bal-track"><i style={{ width: `${Math.round(h.progress * 100)}%` }} /></span>}</span>
+      {(p.status || 'active') === 'active' ? <HealthBadge h={h.h} /> : <span />}<span className="pr-go">‹</span>
+    </button> }
   return <div>
-    <Btn kind="primary" className="wide" onClick={() => setCreating(true)}>＋ {t('ws_new_project_btn')}</Btn>
-    <div className="filter-row"><small className="muted">{t('show')}:</small>
-      {[...PSTATUS, 'all'].map(st => <button key={st} className={`fchip ${filter === st ? 'on' : ''}`} onClick={() => setFilter(st)}>{t('ps_' + st)} <b>{count(st)}</b></button>)}</div>
-    {groups.length ? groups.map(g => <div key={g.s?.id || 'none'}>
-      {!current && spaces.length > 0 && <h4 className="sp-h" style={{ color: g.s?.color }}>{g.s ? `${g.s.icon} ${g.s.title}` : '⚠️ ' + t('sp_orphans')}</h4>}
-      <div className="proj-list">{g.ps.map(p => { const h = health(p); return <button key={p.id} className="proj-row" onClick={() => go({ id: p.id })}>
-        <span className="pr-ic">{p.icon || '💼'}</span>
-        <span className="pr-main"><b>{p.title}</b><small className="muted">{t('ps_' + (p.status || 'active'))}{p.deadline ? ' · ⏳ ' + fmtDate(p.deadline, lang, { day: 'numeric', month: 'short' }) : ''}{time.get(p.id)?.minutes ? ` · ⏱️ ${Math.round(time.get(p.id)!.minutes / 6) / 10} h` : ''}</small>
-          <span className="bal-track"><i style={{ width: `${Math.round(h.progress * 100)}%` }} /></span></span>
-        <HealthBadge h={h.h} /><span className="pr-go">‹</span>
-      </button> })}</div></div>)
-      : <Empty>{inScope.length ? t('ws_none_in_filter') : t('ws_no_projects_hint')}</Empty>}
-    {creating && <Modal title={'＋ ' + t('ws_new_project_btn')} onClose={() => setCreating(false)}><ProjectForm p={{ domain, status: 'active', id: '' as any, icon: current?.icon || (domain === 'work' ? '💼' : '📚'), space_id: current?.id || null, start: today, phases: [] }} onClose={() => setCreating(false)} onCreated={id => { setCreating(false); go({ id }) }} /></Modal>}
+    <Btn kind="primary" className="wide" onClick={() => setCreating('active')}>＋ {t('ws_new_project_btn')}</Btn>
+    {!inScope.length && <Empty>{t('ws_no_projects_hint')}</Empty>}
+    {PORDER.map(([st, ic]) => { const ps = inScope.filter(p => (p.status || 'active') === st)
+      if (!ps.length && st !== 'idea') return null
+      const body = <div className="proj-list">{ps.map(row)}{st === 'idea' && <button className="proj-row add-idea" onClick={() => setCreating('idea')}><span className="pr-ic">＋</span><span className="pr-main"><small className="muted">{t('wk_add_idea')}</small></span></button>}</div>
+      return st === 'done' ? <details key={st} className="ps-sec"><summary><h4 className="ps-h">{ic} {t('wk_sec_' + st)} <small>{ps.length}</small></h4></summary>{body}</details>
+        : (st === 'idea' && !ps.length && !inScope.length) ? null : <section key={st} className="ps-sec"><h4 className="ps-h">{ic} {t('wk_sec_' + st)} <small>{ps.length}</small></h4>{body}</section> })}
+    <p className="muted small">{t('wk_status_hint')}</p>
+    {creating && <Modal title={'＋ ' + t(creating === 'idea' ? 'wk_add_idea' : 'ws_new_project_btn')} onClose={() => setCreating(null)}><ProjectForm p={{ domain, status: creating, id: '' as any, icon: current?.icon || '💼', space_id: current?.id || null, start: today, phases: [] }} onClose={() => setCreating(null)} onCreated={id => { setCreating(null); go({ id }) }} /></Modal>}
   </div>
 }
 
@@ -260,11 +298,12 @@ function ProjectForm({ p, onClose, onCreated }: { p: Row; onClose: () => void; o
 interface Running { start: number; minutes: number; target?: string; label?: string }
 const RKEY = 'hamsa-focus'
 function readRunning(): Running | null { try { return JSON.parse(localStorage.getItem(RKEY) || 'null') } catch { return null } }
-function Focus() {
+function Focus({ domain }: { domain: 'work' | 'learning' }) {
   const { t, nav, today, profile, setProfile, lang } = useApp()
+  const work = domain === 'work'
   const { current } = useSpace()
-  const projects = useRecs('project', p => p.status !== 'done' && (!current || p.space_id === current.id), [current?.id]), subjects = useRecs('subject')
-  const sessions = useRecs('session', x => !current || x.space_id === current.id, [current?.id])
+  const projects = useRecs('project', p => work && p.domain !== 'learning' && (p.status || 'active') === 'active' && (!current || p.space_id === current.id), [current?.id, work]), subjects = useRecs('subject', x => !work && x.status !== 'done', [work])
+  const sessions = useRecs('session', x => (work ? x.domain !== 'learning' && (!current || x.space_id === current.id) : x.domain === 'learning'), [current?.id, work])
   const save = useSaveRec()
   const [run, setRun] = useState<Running | null>(readRunning)
   const [len, setLen] = useState(Number(profile.focus_len || 25))
@@ -311,7 +350,7 @@ function Focus() {
     </Card>
     {finish && <Modal title={'🌿 ' + t('ws_session_done', { n: finish.minutes })} onClose={() => setFinish(null)}>
       <SessionEnd onSave={(q, note) => { const p = projects.find(x => x.id === target), s = subjects.find(x => x.id === target)
-        save('session', { domain: s ? 'learning' : 'work', title: (p || s)?.title || t('ws_free_focus'), parent_id: target || null, space_id: p?.space_id || current?.id || null, current_date_: today, start_time: finish.start, minutes: finish.minutes, quality: q, note }); setFinish(null) }} />
+        save('session', { domain, title: (p || s)?.title || t('ws_free_focus'), parent_id: target || null, space_id: p?.space_id || current?.id || null, current_date_: today, start_time: finish.start, minutes: finish.minutes, quality: q, note }); setFinish(null) }} />
     </Modal>}
   </div>
 }
@@ -573,13 +612,13 @@ function Grades() {
 }
 
 // ───────────── linked notes ─────────────
-function Notes() {
+function Notes({ domain }: { domain: 'work' | 'learning' }) {
   const { t } = useApp()
   const { current } = useSpace()
-  const notes = useRecs('knote', x => !current || x.space_id === current.id, [current?.id]).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
+  const notes = useRecs('knote', x => (domain === 'work' ? (x.domain === 'work' || !!x.space_id) && (!current || x.space_id === current.id) : x.domain !== 'work' && !x.space_id), [current?.id, domain]).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
   const save = useSaveRec()
   const [q, setQ] = useState(''), [sel, setSel] = useState<string | null>(null)
-  const open = (title: string) => { const n = notes.find(x => x.title.toLowerCase() === title.toLowerCase()); if (n) setSel(n.id); else { const id = crypto.randomUUID(); save('knote', { id, domain: 'learning', title, body: '', space_id: current?.id || null }); setSel(id) } }
+  const open = (title: string) => { const n = notes.find(x => x.title.toLowerCase() === title.toLowerCase()); if (n) setSel(n.id); else { const id = crypto.randomUUID(); save('knote', { id, domain, title, body: '', space_id: domain === 'work' ? current?.id || null : null }); setSel(id) } }
   const n = notes.find(x => x.id === sel)
   if (n) {
     const links = noteLinks(n.body), back = backlinks(n.title, notes).filter(x => x.id !== n.id)
