@@ -1,3 +1,5 @@
+import { FAITH_HABITS, HabitStarters } from './quickadd'
+import { PauseCard } from './pauses'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { ADHKAR, DEFAULT_SUNAN, DHIKR_CATEGORIES, FARD, type Dhikr } from '../content/adhkar'
 import { TAJWEED } from '../content/tajweed'
@@ -78,14 +80,14 @@ export const WORSHIP_GROUPS: { k: string; icon: string; tabs: Tab[] }[] = [
   { k: 'quran', icon: '📗', tabs: ['quran', 'tajweed'] },
   { k: 'dhikr', icon: '📿', tabs: ['misbaha', 'adhkar', 'duas'] },
   { k: 'fast', icon: '🌙', tabs: ['fasting', 'ramadan'] },
-  { k: 'mine', icon: '🎯', tabs: ['myprojects'] },
-  { k: 'more', icon: '✦', tabs: ['sadaqat', 'lessons', 'settings'] },
+  { k: 'more', icon: '✦', tabs: ['myprojects', 'sadaqat', 'lessons', 'settings'] },
 ]
 export function WorshipScreen() {
   const { t, nav, go } = useApp()
   const tab = ((TABS as readonly string[]).includes(nav.sub || '') ? nav.sub : 'prayers') as Tab
   const group = WORSHIP_GROUPS.find(g => g.tabs.includes(tab))!
   return <div>
+    <PauseCard part="worship" />
     <div className="seg">{WORSHIP_GROUPS.map(g => <button key={g.k} className={g === group ? 'on' : ''} onClick={() => g !== group && go({ sub: g.tabs[0], id: undefined }, true)}><span>{g.icon}</span><small>{t('wg_' + g.k)}</small></button>)}</div>
     {group.tabs.length > 1 && <Chips options={group.tabs} value={tab} onChange={v => go({ sub: v, id: undefined }, true)} render={o => t('w_' + o)} />}
     {tab === 'prayers' && <PrayersTab />}
@@ -762,6 +764,6 @@ function FaithProjects() {
     </Card>
     <Card title={t('fp_quran')} icon="📗">{plans.length ? <ul className="simple">{plans.map(p => <li key={p.id} onClick={() => go({ sub: 'quran', id: 'plan:' + p.id })}>{p.title} <small className="muted">{t('tr_' + p.track)}</small></li>)}</ul> : <p className="muted small">{t('add_quran_plan_hint')}</p>}</Card>
     <Card title={t('fp_learning')} icon="🎓">{tracks.length ? <ul className="simple">{tracks.map(x => <li key={x.id} onClick={() => go({ domain: 'learning', sub: 'study', id: x.id })}>{x.icon || '📿'} {x.title}</li>)}</ul> : <p className="muted small">{t('fp_learning_empty')}</p>}</Card>
-    <Card title={t('fp_habits')} icon="🔁">{habits.length ? <ul className="simple">{habits.map(h => <li key={h.id}>🔁 {h.title}{h.challenge_days ? <small className="muted"> · 🎯 {t('ch_days', { n: h.challenge_days })}</small> : null}</li>)}</ul> : <p className="muted small">{t('fp_habits_empty')}</p>}</Card>
+    <Card title={t('fp_habits')} icon="🔁"><HabitStarters list={FAITH_HABITS} domain="worship" />{habits.length ? <ul className="simple">{habits.map(h => <li key={h.id}>🔁 {h.title}{h.challenge_days ? <small className="muted"> · 🎯 {t('ch_days', { n: h.challenge_days })}</small> : null}</li>)}</ul> : <p className="muted small">{t('fp_habits_empty')}</p>}</Card>
   </div>
 }

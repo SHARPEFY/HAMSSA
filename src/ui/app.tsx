@@ -6,6 +6,9 @@ const LifeHub = lazy(() => import('./life').then(m => ({ default: m.LifeHub })))
 const LifeLog = lazy(() => import('./lifelog').then(m => ({ default: m.LifeLog })))
 const HeartScreen = lazy(() => import('./heart').then(m => ({ default: m.HeartScreen })))
 const DreamsScreen = lazy(() => import('./dreams').then(m => ({ default: m.DreamsScreen })))
+const AchievementsScreen = lazy(() => import('./pauses').then(m => ({ default: m.AchievementsScreen })))
+const PausesScreen = lazy(() => import('./pauses').then(m => ({ default: m.PausesScreen })))
+const MoneyScreen = lazy(() => import('./money').then(m => ({ default: m.MoneyScreen })))
 const TagScreen = lazy(() => import('./web').then(m => ({ default: m.TagScreen })))
 const WorldScreen = lazy(() => import('./life').then(m => ({ default: m.WorldScreen })))
 const WorkStudyScreen = lazy(() => import('./work').then(m => ({ default: m.WorkStudyScreen })))
@@ -38,8 +41,8 @@ import { DayView, MonthView, WeekView } from './periods'
 import { WorshipScreen } from './worship'
 import { HealthScreen } from './health'
 import { HomeScreen } from './home'
-import { BudgetScreen } from './budget'
-import { AgendaAll, CaptureButton, Inbox, Tracker, Trash } from './views'
+import { AgendaAll, Inbox, Tracker, Trash } from './views'
+import { QuickAdd } from './quickadd'
 
 import { getConfig, supabase } from '../lib/sb'
 
@@ -292,7 +295,7 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
           nav.view === 'tracker' ? <Tracker /> : nav.view === 'inbox' ? <Inbox /> : nav.view === 'settings' ? <><Settings /><p className="center"><button className="link" onClick={() => go({ view: 'trash' })}>🗑️ {t('trash')}</button></p></> :
           nav.view === 'trash' ? <Trash /> : <DayView />}
       </Suspense></main>
-      {!showOnboarding && <CaptureButton />}
+      {!showOnboarding && <QuickAdd />}
       <nav className="bottom">
         {([['day', '◎', 'today'], ['week', '📅', 'nav_week'], ['month', '🗓️', 'nav_month']] as const).map(([vw, ic, lb]) => <button key={vw} className={nav.view === vw && !nav.domain ? 'on' : ''} onClick={() => go({ view: vw, date: vw === 'day' ? (nav.view === 'day' && !nav.domain ? today : nav.date) : nav.date })}>
           <span>{ic}</span><small>{t(lb)}</small></button>)}
@@ -310,13 +313,15 @@ function DomainRouter({ domain }: { domain: string }) {
     case 'health': return <HealthScreen />
     case 'home': return <HomeScreen />
     case 'family': return <FamilyScreen />
-    case 'budget': return <BudgetScreen />
+    case 'budget': return <MoneyScreen />
     case 'paths': return <DreamsScreen />
     case 'work': case 'learning': return <WorkStudyScreen domain={domain} />
     case 'kids': return <KidsScreen />
     case 'me': case 'bayti': case 'projects': return <WorldScreen world={domain} />
     case 'tag': return <TagScreen />
-    case 'money': return <BudgetScreen />
+    case 'achievements': return <AchievementsScreen />
+    case 'pauses': return <PausesScreen />
+    case 'money': return <MoneyScreen />
     case 'habits': return <GenericDomain domain={domain} />
     default: return <DayView />
   }

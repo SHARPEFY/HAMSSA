@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { completionRate, conflicts, occurrencesOn, sumStats, trackerStats } from '../lib/agenda'
 import { addDays, addMonths, monthDays, monthKey, weekDays, weekKey, weekStart, weekday } from '../lib/dates'
 import { AutoText, Btn, Card, Empty, Ring, fmtDate, keyId, useApp, useRows } from './core'
-import { ItemForm, OccRow } from './items'
+import { ItemForm, OccRow, challengeProgress } from './items'
 import { FastingTodayCard, HijriBadge, PrayerStrip, QuranTodayCard } from './worship'
 import { fastingInfo, toHijri, hijriLabel } from '../lib/hijri'
 import { GratitudeQuick, MoodQuick, WhisperCard } from './hamasat'
@@ -203,6 +203,7 @@ export function DayView() {
       <TopThree occ={untimed} day={d} limit={1} />
       <QuranTodayCard date={d} />
     </div> : <div className="grid2">
+      {d === today && <ChallengeDone />}
       {enabledDomains(profile).includes('worship') && <RamadanDayCard date={d} />}
       {dayCardOrder(profile).map(k => <Fragment key={k}>{dayCard(k)}</Fragment>)}
     </div>}
@@ -246,4 +247,17 @@ function RestoreMini() {
   return <Card title={t('rs_title')} icon="🌱" action={<Btn kind="ghost" onClick={() => go({ domain: 'hamasat', sub: 'restore' })}>›</Btn>}>
     {list.length ? <div className="row wrap">{list.map((x, i) => <small key={i} className="tag">{x.icon} {x.t}</small>)}</div> : <p className="muted small">{t('rs_intro')}</p>}
   </Card>
+}
+
+/** A challenge reached its days → «it became a habit?» (yes keeps it forever; no ends it). Both are kept in «إنجازاتي». */
+function ChallengeDone() {
+  const { t, store, today, toast } = useApp()
+  const items = useRows('items', i => !!i.challenge_days && !i.challenge_resolved && !i.deleted_at)
+  const events = useRows('item_events')
+  const done = items.filter(i => challengeProgress(i, events).complete)
+  if (!done.length) return null
+  return <Card title={t('chd_title')} icon="🏆" className="challenge-done">{done.map(i => <div key={i.id} className="cd-row">
+    <p className="small"><b>{i.title}</b> — {t('chd_text', { n: i.challenge_days })}</p>
+    <div className="row wrap"><Btn kind="primary" onClick={() => { store.save('items', { id: i.id, challenge_resolved: 'habit', challenge_done_on: today }); toast('🌱 ' + t('chd_habit_toast')) }}>🔁 {t('chd_yes')}</Btn>
+      <Btn onClick={() => { store.save('items', { id: i.id, challenge_resolved: 'ended', challenge_done_on: today, recurrence: { ...i.recurrence, until: today } }); toast('🏆 ' + t('chd_end_toast')) }}>🏁 {t('chd_no')}</Btn></div></div>)}</Card>
 }

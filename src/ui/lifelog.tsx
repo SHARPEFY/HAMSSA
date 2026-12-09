@@ -22,7 +22,7 @@ export function usePauses(days: string[]) {
 }
 
 export function LifeLog() {
-  const { t, lang, nav, go, today, profile, setProfile } = useApp()
+  const { t, lang, nav, go, today, profile } = useApp()
   const [mk, setMk] = useState(monthKey(nav.date))
   const day = nav.date
   const days = monthDays(mk)
@@ -31,9 +31,7 @@ export function LifeLog() {
   const data = useLogData()
   const entries = logEntries(day, data)
   const [edit, setEdit] = useState<LogEntry | null>(null)
-  const [pauseNote, setPauseNote] = useState<string | null>(null)
   const max = Math.max(4, ...days.map(d => act[d] || 0))
-  const ongoing = (profile.pauses || []).find((p: any) => !p.to)
   const lead = (weekday(days[0]) + 1) % 7   // grid starts on Saturday
   return <div className="lifelog">
     <Card title={t('lt2_log')} icon="📜">
@@ -56,21 +54,8 @@ export function LifeLog() {
       </li> })}</ul> : <Empty>{day > today ? t('lg_future') : t('lg_empty')}</Empty>}
       <p className="muted small">{t('lg_hint')}</p>
     </Card>
-    <Card title={t('ps_title')} icon="🌫️" className="pause-card">
-      <p className="small">{t('ps_intro')}</p>
-      {pauses.length ? <ul className="simple small">{[...pauses].reverse().slice(0, 6).map((p, i) => <li key={i}>{p.manual ? '✋' : '🌫️'} {fmtDate(p.from, lang, { day: 'numeric', month: 'short' })} → {p.ongoing ? t('ps_now') : fmtDate(p.to, lang, { day: 'numeric', month: 'short' })}{p.days ? ` · ${t('ps_days', { n: p.days })}` : ''}{p.note ? ` · «${p.note}»` : ''}</li>)}</ul> : <p className="muted small">{t('ps_none')}</p>}
-      <div className="row wrap">{ongoing
-        ? <><Btn kind="primary" onClick={() => setProfile({ pauses: (profile.pauses || []).map((p: any) => p === ongoing ? { ...p, to: today } : p), minimal_mode: false })}>🌱 {t('ps_back')}</Btn>
-          <Btn onClick={() => setProfile({ minimal_mode: !profile.minimal_mode })}>{profile.minimal_mode ? '☀️ ' + t('ps_full_day') : '🕯️ ' + t('ps_minimal')}</Btn></>
-        : <Btn onClick={() => setPauseNote('')}>✋ {t('ps_start')}</Btn>}</div>
-      <p className="muted small">{t('ps_hint')}</p>
-    </Card>
+    <Card title={t('wp_pauses')} icon="🌫️" onClick={() => go({ domain: 'pauses' })}><p className="small">{t('lg_pauses_link')}</p></Card>
     {edit && <EditMoment e={edit} day={day} onClose={() => setEdit(null)} />}
-    {pauseNote !== null && <Modal title={'✋ ' + t('ps_start')} onClose={() => setPauseNote(null)}><div className="form">
-      <Field label={t('ps_note')}><textarea rows={3} value={pauseNote} onChange={e => setPauseNote(e.target.value)} placeholder={t('ps_note_ph')} /></Field>
-      <p className="muted small">{t('ps_start_hint')}</p>
-      <div className="row end"><Btn onClick={() => setPauseNote(null)}>{t('cancel')}</Btn><Btn kind="primary" onClick={() => { setProfile({ pauses: [...(profile.pauses || []), { from: today, to: null, note: pauseNote.trim() || undefined }], minimal_mode: true }); setPauseNote(null) }}>{t('save')}</Btn></div>
-    </div></Modal>}
   </div>
 }
 
@@ -82,9 +67,9 @@ function EditMoment({ e, day, onClose }: { e: LogEntry; day: string; onClose: ()
   return <Modal title={'✎ ' + t('lg_edit_time')} onClose={onClose}><div className="form">
     <div className="row"><Field label={t('date')}><input type="date" value={d} onChange={x => setD(x.target.value)} /></Field><Field label={t('lg_time')}><input type="time" value={v} onChange={x => setV(x.target.value)} /></Field></div>
     <div className="row end">
-      <Btn onClick={() => { store.remove(e.table as any, e.id); toast(t('deleted')); onClose() }}>🗑️ {t('delete')}</Btn>
+      <Btn onClick={() => { store.remove(e.table as any, e.id.replace(/:end$/, '')); toast(t('deleted')); onClose() }}>🗑️ {t('delete')}</Btn>
       <Btn onClick={onClose}>{t('cancel')}</Btn>
-      <Btn kind="primary" onClick={() => { const patch: Record<string, any> = { id: e.id, [e.field]: isoAt(d, v, tz) }
+      <Btn kind="primary" onClick={() => { const patch: Record<string, any> = { id: e.id.replace(/:end$/, ''), [e.field]: isoAt(d, v, tz) }
         if (d !== day) { if (e.table === 'item_events') patch.at_date = d; else if (e.table === 'prayer_logs' || e.table === 'quran_progress' || e.table === 'moods' || e.table === 'health_logs') patch.log_date = d; else if (e.table === 'transactions') patch.tx_date = d }
         store.save(e.table as any, patch); toast(t('saved')); onClose() }}>{t('save')}</Btn>
     </div>

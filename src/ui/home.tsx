@@ -1,3 +1,5 @@
+import { PauseCard } from './pauses'
+import { SectionBar, pickTab, type Group } from './sections'
 import { useMemo, useState } from 'react'
 import { HOME_TEMPLATES } from '../content/library'
 import { RECIPES, UNIT_LABEL, shoppingFromMeals, type Recipe } from '../content/recipes'
@@ -44,12 +46,13 @@ export function MealsWeek({ days }: { days: string[] }) {
   </Card>
 }
 
-const TABS = ['zones', 'routine', 'meals', 'recipes', 'shopping', 'pantry', 'assets', 'providers', 'meters', 'info', 'hosting', 'maintenance'] as const
+const HOME_GROUPS: Group[] = [{ k: 'clean', icon: '🧽', tabs: ['zones', 'routine'] }, { k: 'kitchen', icon: '🍲', tabs: ['meals', 'recipes', 'shopping', 'pantry'] }, { k: 'upkeep', icon: '🔧', tabs: ['maintenance', 'assets', 'meters', 'providers'] }, { k: 'hosting', icon: '🫖', tabs: ['hosting'] }, { k: 'info', icon: '📋', tabs: ['info'] }]
 export function HomeScreen() {
   const { t, nav, go } = useApp()
-  const tab = (nav.sub || 'zones') as typeof TABS[number]
+  const { tab } = pickTab(HOME_GROUPS, nav.sub, 'zones')
   return <div>
-    <div className="ws-tabs">{TABS.map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k }, true)}>{t('hm_' + k)}</button>)}</div>
+    <PauseCard part="home" />
+    <SectionBar groups={HOME_GROUPS} tab={tab} prefix="mg_" subPrefix="hm_" onPick={k => go({ sub: k }, true)} />
     {tab === 'zones' && <Zones />}
     {tab === 'assets' && <Assets />}
     {tab === 'hosting' && <Hosting />}

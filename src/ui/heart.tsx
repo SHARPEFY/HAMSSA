@@ -12,6 +12,8 @@ import { JournalScreen } from './journal'
 import { MoodQuick, GratitudeQuick } from './hamasat'
 import { useRecs, useSaveRec } from './records'
 import { SmartField, TagText } from './web'
+import { PauseCard } from './pauses'
+import { HEART_HABITS, HabitStarters } from './quickadd'
 
 const PARTS = ['journal', 'needs', 'restore', 'library'] as const
 
@@ -19,6 +21,7 @@ export function HeartScreen() {
   const { t, nav, go, today, lang } = useApp()
   const part = (PARTS as readonly string[]).includes(nav.sub || '') ? nav.sub! : 'journal'
   return <div>
+    <PauseCard part="hamasat" />
     <p className="muted small center">🕊️ «{whisperOfDay(today, lang).text}»</p>
     <div className="heart-tabs">{PARTS.map(p => <button key={p} className={p === part ? 'on' : ''} onClick={() => go({ sub: p, id: undefined }, true)}>
       <span>{{ journal: '✍️', needs: '🫶', restore: '🌱', library: '📚' }[p]}</span><small>{t('hp_' + p)}</small></button>)}</div>
@@ -128,6 +131,7 @@ function RestorePart() {
       <div className="row"><input className="icon-in" value={n.icon} onChange={e => setN({ ...n, icon: e.target.value })} /><input value={n.t} onChange={e => setN({ ...n, t: e.target.value })} placeholder={t('rs_add_ph')} /><Btn onClick={() => { if (n.t.trim()) { setList([...list, { icon: n.icon || '🌿', t: n.t.trim() }]); setN({ icon: '🌿', t: '' }) } }}>＋</Btn></div>
       <p className="muted small">{t('rs_where')}</p>
     </Card>
+    <Card title={t('hb_heart')} icon="🔥"><HabitStarters list={HEART_HABITS} domain="hamasat" /></Card>
     <Card title={t('rs_history')} icon="📜">
       {done.length ? <ul className="simple small">{done.slice(0, 15).map(d => <li key={d.id}>{d.icon} {d.title} — {fmtDate(d.current_date_, lang, { day: 'numeric', month: 'short' })}</li>)}</ul> : <Empty>{t('rs_history_empty')}</Empty>}
     </Card>

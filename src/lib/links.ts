@@ -7,16 +7,16 @@ export interface WorldPart { k: string; domain: string; sub?: string; icon: stri
 export const WORLDS: { k: string; icon: string; parts: WorldPart[] }[] = [
   { k: 'me', icon: '🤍', parts: [
     { k: 'worship', domain: 'worship', icon: '🕌' }, { k: 'health', domain: 'health', icon: '🌿' },
-    { k: 'heart', domain: 'hamasat', icon: '💗' }, { k: 'dreams', domain: 'paths', icon: '💭' }] },
+    { k: 'heart', domain: 'hamasat', icon: '💗' }, { k: 'dreams', domain: 'paths', icon: '💭' },
+    { k: 'achievements', domain: 'achievements', icon: '🏆' }, { k: 'pauses', domain: 'pauses', icon: '🌫️' }] },
   { k: 'bayti', icon: '🏡', parts: [
     { k: 'kids', domain: 'kids', icon: '🧒' }, { k: 'parents', domain: 'family', sub: 'parents', icon: '👵' },
     { k: 'relatives', domain: 'family', sub: 'relatives', icon: '👨‍👩‍👧' }, { k: 'friends', domain: 'family', sub: 'friends', icon: '🫶' },
     { k: 'house', domain: 'home', icon: '🏠' }] },
   { k: 'projects', icon: '🎯', parts: [
-    { k: 'projects', domain: 'work', sub: 'projects', icon: '🎯' }, { k: 'pt_faith', domain: 'work', sub: 'projects-faith', icon: '🕌' },
-    { k: 'pt_self', domain: 'work', sub: 'projects-self', icon: '💗' }, { k: 'pt_personal', domain: 'work', sub: 'projects-personal', icon: '👤' },
-    { k: 'learning', domain: 'learning', icon: '🎓' }, { k: 'pt_family', domain: 'work', sub: 'projects-family', icon: '👨‍👩‍👧' },
-    { k: 'pt_work', domain: 'work', sub: 'projects-work', icon: '💼' }] },
+    { k: 'projects', domain: 'work', sub: 'projects', icon: '🎯' }, { k: 'pt_work', domain: 'work', sub: 'projects-work', icon: '💼' },
+    { k: 'pt_learning', domain: 'work', sub: 'projects-learning', icon: '🎓' }, { k: 'pt_family', domain: 'work', sub: 'projects-family', icon: '👨‍👩‍👧' },
+    { k: 'pt_personal', domain: 'work', sub: 'projects-personal', icon: '👤' }, { k: 'pt_faith', domain: 'work', sub: 'projects-faith', icon: '🕌' }] },
   { k: 'money', icon: '💰', parts: [{ k: 'money', domain: 'budget', icon: '💰' }] },
 ]
 /** Which world a screen belongs to (for the header, the bottom bar and the "back" path). */

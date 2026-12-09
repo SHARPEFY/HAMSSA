@@ -2,7 +2,7 @@
 import type { Row } from './tables'
 
 export interface LogEntry {
-  id: string; table: string; field: 'done_at' | 'created_at_local'
+  id: string; table: string; field: 'done_at' | 'created_at_local' | 'started_at' | 'ended_at'
   at: string | null          // ISO moment (null = day known, time unknown)
   icon: string; key: string; vars?: Record<string, string | number>
   domain: string             // where it lives (for the world badge and the link)
@@ -45,6 +45,10 @@ export function logEntries(date: string, d: LogData): LogEntry[] {
     out.push({ id: j.id, table: 'journal_entries', field: 'created_at_local', at: when(j), icon: '✍️', key: j.kind === 'gratitude' ? 'lg_gratitude' : 'lg_journal', domain: 'hamasat' })
   for (const h of d.health) if (alive(h) && h.log_date === date)
     out.push({ id: h.id, table: 'health_logs', field: 'created_at_local', at: when(h), icon: '🌿', key: 'lg_health', vars: { k: h.kind, v: h.value ?? '' }, domain: 'health' })
+  for (const r of d.items) if (alive(r) && r.kind === 'note' && r.rec === 'pause') {
+    if (String(r.started_at || '').slice(0, 10) === date) out.push({ id: r.id, table: 'items', field: 'started_at' as any, at: r.started_at, icon: '🌫️', key: 'lg_pause_start', vars: { t: r.title || '' }, domain: r.part || 'hamasat' })
+    if (r.ended_at && String(r.ended_at).slice(0, 10) === date) out.push({ id: r.id + ':end', table: 'items', field: 'ended_at' as any, at: r.ended_at, icon: '🌱', key: 'lg_pause_back', vars: { t: r.title || '' }, domain: r.part || 'hamasat' })
+  }
   for (const r of d.items) if (alive(r) && r.kind === 'note' && REC_ICON[r.rec] && (r.current_date_ || String(r.created_at_local || '').slice(0, 10)) === date) {
     const [icon, domain] = REC_ICON[r.rec]
     out.push({ id: r.id, table: 'items', field: 'created_at_local', at: when(r), icon, key: 'lg_rec_' + r.rec, vars: { t: r.title || '', n: r.minutes || r.points || r.value || '' }, domain: r.domain || domain })

@@ -1,3 +1,5 @@
+import { PauseCard } from './pauses'
+import { SectionBar, pickTab, type Group } from './sections'
 // 🧒 Kids — one space per child: today (timetable, homework in the agenda, prepare-tomorrow bag), growth
 // (measures, firsts, sayings), stars & rewards, memorisation & skills, and a sealed letter for their 18th birthday.
 import { useMemo, useState } from 'react'
@@ -11,7 +13,7 @@ import { useRecs, useSaveRec } from './records'
 import { Directory, KIDS_CATS } from './care'
 import { HifzReview, PlanForm } from './worship'
 
-const TABS = ['today', 'deen', 'hifz', 'homework', 'timetable', 'school', 'growth', 'stars', 'letter'] as const
+const KID_GROUPS: Group[] = [{ k: 'today', icon: '☀️', tabs: ['today'] }, { k: 'deen', icon: '🕌', tabs: ['deen', 'hifz'] }, { k: 'school', icon: '🏫', tabs: ['homework', 'timetable', 'school'] }, { k: 'growth', icon: '🌱', tabs: ['growth'] }, { k: 'stars', icon: '⭐', tabs: ['stars', 'letter'] }]
 const JUZ_AMMA = ['النبأ', 'النازعات', 'عبس', 'التكوير', 'الانفطار', 'المطففين', 'الانشقاق', 'البروج', 'الطارق', 'الأعلى', 'الغاشية', 'الفجر', 'البلد', 'الشمس', 'الليل', 'الضحى', 'الشرح', 'التين', 'العلق', 'القدر', 'البينة', 'الزلزلة', 'العاديات', 'القارعة', 'التكاثر', 'العصر', 'الهمزة', 'الفيل', 'قريش', 'الماعون', 'الكوثر', 'الكافرون', 'النصر', 'المسد', 'الإخلاص', 'الفلق', 'الناس']
 
 export function KidsScreen() {
@@ -19,8 +21,8 @@ export function KidsScreen() {
   const kids = useRows('people', p => isChild(p.relation))
   const kid = kids.find(k => k.id === nav.id) || (kids.length === 1 ? kids[0] : null)
   if (!kids.length) return <Card title={t('d_kids')} icon="🧒"><Empty>{t('kids_empty')}</Empty><Btn onClick={() => go({ domain: 'family', sub: undefined, id: undefined })}>👨‍👩‍👧 {t('add_person')}</Btn></Card>
-  if (!kid) return <div className="people">{kids.map(k => <KidCard key={k.id} k={k} />)}</div>
-  return <KidSpace k={kid} multi={kids.length > 1} />
+  if (!kid) return <div><PauseCard part="kids" /><div className="people">{kids.map(k => <KidCard key={k.id} k={k} />)}</div></div>
+  return <><PauseCard part="kids" /><KidSpace k={kid} multi={kids.length > 1} /></>
 }
 
 function KidCard({ k }: { k: Row }) {
@@ -34,13 +36,13 @@ function KidCard({ k }: { k: Row }) {
 
 function KidSpace({ k, multi }: { k: Row; multi: boolean }) {
   const { t, nav, go, today } = useApp()
-  const tab = (TABS as readonly string[]).includes(nav.sub || '') ? nav.sub as typeof TABS[number] : 'today'
+  const { tab } = pickTab(KID_GROUPS, nav.sub, 'today')
   const a = ageOf(k.birth, today)
   return <div>
     {multi && <Btn kind="ghost" onClick={() => go({ id: undefined, sub: undefined })}>‹ {t('d_kids')}</Btn>}
     <h2>{k.icon || '🧒'} {k.name} {a && <small className="muted">{t('age_ym', { y: a.y, m: a.m })}</small>}</h2>
     {livingOf(k) !== 'with_me' && <p className="info-box small">{withMeOn(k, weekday(today)) ? '🏠 ' + t('kid_with_me_today') : '🚗 ' + t('kid_away_today', { w: t('lv_' + livingOf(k)) })}</p>}
-    <div className="ws-tabs">{TABS.map(x => <button key={x} className={x === tab ? 'on' : ''} onClick={() => go({ sub: x, id: k.id }, true)}>{t('kt_' + x)}</button>)}</div>
+    <SectionBar groups={KID_GROUPS} tab={tab} prefix="kg_" subPrefix="kt_" onPick={x => go({ sub: x, id: k.id }, true)} />
     {tab === 'today' && <KidToday k={k} />}
     {tab === 'homework' && <Homework k={k} />}
     {tab === 'timetable' && <Timetable k={k} />}

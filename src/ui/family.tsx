@@ -10,6 +10,7 @@ import { AutoText, Btn, Card, Chips, Empty, Field, Modal, fmtDate, useApp, useRo
 import { DomainItems } from './health'
 import { useRecs, useSaveRec } from './records'
 import { WebButton } from './web'
+import { PauseCard } from './pauses'
 
 const RHYTHMS = [0, 1, 3, 7, 14, 30, 90] as const
 const CONTACT = [['call', '📞'], ['visit', '🏠'], ['message', '💬'], ['gift', '🎁'], ['help', '🤝']] as const
@@ -38,6 +39,7 @@ export function FamilyScreen() {
   const states = shown.map(p => ({ p, ...warmth(lastContactOf(p.id, contacts), Number(p.rhythm || 0), today) }))
   const waiting = states.filter(s => tracksContact(s.p) && Number(s.p.rhythm) > 0 && s.overdue > 0).sort((a, b) => b.overdue - a.overdue)
   return <div>
+    <PauseCard part="family" />
     {waiting.length > 0 && <Card title={t('fam_waiting')} icon="🤍" className="waiting">
       {waiting.slice(0, 5).map(s => <div key={s.p.id} className="wait-row">
         <span onClick={() => go({ id: s.p.id })}><Warmth w={s.warmth} /> <b>{s.p.icon} {s.p.name}</b> <small className="muted">{s.days === null ? t('fam_never') : t('fam_days_since', { n: s.days })}</small></span>

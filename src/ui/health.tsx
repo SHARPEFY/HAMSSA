@@ -1,3 +1,5 @@
+import { PauseCard } from './pauses'
+import { SectionBar, pickTab, type Group } from './sections'
 import { AltMedicine } from './herbs'
 import { WomensHealth } from './womens'
 import { Appointments, Directory, HEALTH_CATS, MedicalCards } from './care'
@@ -30,12 +32,13 @@ export function HealthQuick({ date }: { date: string }) {
   </Card>
 }
 
-const TABS = ['routine', 'cycle', 'appointments', 'meds', 'alt', 'team', 'card', 'docs', 'symptoms', 'sport'] as const
+const HEALTH_GROUPS: Group[] = [{ k: 'routine', icon: '☀️', tabs: ['routine', 'sport'] }, { k: 'cycle', icon: '🌸', tabs: ['cycle'] }, { k: 'care', icon: '🩺', tabs: ['appointments', 'team', 'card', 'docs', 'symptoms'] }, { k: 'meds', icon: '💊', tabs: ['meds'] }, { k: 'alt', icon: '🌿', tabs: ['alt'] }]
 export function HealthScreen() {
   const { t, nav, go } = useApp()
-  const tab = (nav.sub || 'routine') as typeof TABS[number]
+  const { tab } = pickTab(HEALTH_GROUPS, nav.sub, 'routine')
   return <div>
-    <div className="ws-tabs">{TABS.map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k }, true)}>{t('hs_' + k)}</button>)}</div>
+    <PauseCard part="health" />
+    <SectionBar groups={HEALTH_GROUPS} tab={tab} prefix="hg_" subPrefix="hs_" onPick={k => go({ sub: k }, true)} />
     {tab === 'routine' && <Routine />}
     {tab === 'meds' && <Meds />}
     {tab === 'appointments' && <Appointments />}

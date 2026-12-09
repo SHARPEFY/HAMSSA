@@ -1,12 +1,14 @@
+import { PauseCard } from './pauses'
 import { useMemo, useState } from 'react'
 import { addMonths, monthKey } from '../lib/dates'
 import { firesOn } from '../lib/agenda'
 import type { Row } from '../lib/tables'
 import { Btn, Card, Chips, Empty, Field, Modal, fmtDate, fmtMoney, useApp, useRows } from './core'
 import { Attachments } from './attachments'
+import { useRecs } from './records'
 import { SmartField } from './web'
 
-export const CATEGORIES = ['home', 'family', 'education', 'health', 'work', 'food', 'transport', 'bills', 'gifts', 'sadaqa', 'savings', 'other'] as const
+export const CATEGORIES = ['home', 'family', 'kids', 'education', 'health', 'work', 'food', 'transport', 'bills', 'gifts', 'sadaqa', 'zakat', 'savings', 'other'] as const
 
 /** Remaining = principal − actual payments (never a typed number). */
 export function debtRemaining(d: Row, txs: Row[]) {
@@ -35,7 +37,7 @@ export function DuesList({ from, to }: { from: string; to: string }) {
   return <Card title={t('dues')} icon="💳" action={<Btn kind="ghost" onClick={() => go({ domain: 'budget', sub: 'bills' })}>›</Btn>}>
     {dues.length || debts.length ? <ul className="simple">
       {dues.map(({ bill, date }) => { const paid = isPaid(bill, date, txs); return <li key={bill.id + date} className={paid ? 'done' : ''}><b>{fmtDate(date, lang, { day: 'numeric', month: 'short' })}</b> {bill.title} — {fmtMoney(Number(bill.due_amount ?? bill.planned_amount ?? 0), bill.currency, lang)} <small className="tag">{paid ? t('bs_paid') : t('bs_due')}</small></li> })}
-      {debts.map(d => <li key={d.id}><b>{fmtDate(d.due_date, lang, { day: 'numeric', month: 'short' })}</b> {t(d.direction)} {d.counterparty} — {fmtMoney(debtRemaining(d, txs), 'DZD', lang)}</li>)}
+      {debts.map(d => <li key={d.id}><b>{fmtDate(d.due_date, lang, { day: 'numeric', month: 'short' })}</b> {t(d.direction)} {d.counterparty} — {fmtMoney(debtRemaining(d, txs), d.currency || 'EUR', lang)}</li>)}
     </ul> : <Empty>{t('no_dues')}</Empty>}
   </Card>
 }
@@ -46,6 +48,7 @@ export function BudgetScreen() {
   const { t, nav, go } = useApp()
   const tab = (nav.sub || 'overview') as typeof TABS[number]
   return <div>
+    <PauseCard part="budget" />
     <Chips options={TABS} value={tab} onChange={v => go({ sub: v }, true)} render={o => t('b_' + o)} />
     {tab === 'overview' && <Overview />}
     {tab === 'transactions' && <Transactions />}
@@ -59,7 +62,7 @@ function Overview() {
   const { t, nav, lang, profile, setProfile, go } = useApp()
   const mk = monthKey(nav.date)
   const txs = useRows('transactions', x => x.tx_date?.startsWith(mk), [mk])
-  const cur = profile.currency || 'DZD'
+  const cur = profile.base_currency || profile.currency || 'EUR'
   const inc = txs.filter(x => x.direction === 'in').reduce((s, x) => s + Number(x.amount), 0)
   const out = txs.filter(x => x.direction === 'out').reduce((s, x) => s + Number(x.amount), 0)
   const budget: Record<string, number> = profile.budget || {}
@@ -82,19 +85,35 @@ function Overview() {
 }
 
 export function TxForm({ onClose, initial }: { onClose: () => void; initial?: Partial<Row> }) {
-  const { t, store, nav, profile } = useApp()
-  const [f, setF] = useState<Row>({ id: crypto.randomUUID(), direction: 'out', amount: '', category: 'other', tx_date: nav.date, currency: profile.currency || 'DZD', ...initial } as Row)
+  const { t, store, nav, profile, toast } = useApp()
+  const accounts = useRecs('account', a => !a.archived && a.type !== 'gold')
+  const people = useRows('people')
+  const [f, setF] = useState<Row>({ id: crypto.randomUUID(), direction: 'out', amount: '', category: 'other', tx_date: nav.date, currency: profile.currency || 'EUR', ...initial } as Row)
+  const acc = accounts.find(a => a.id === f.account_id), to = accounts.find(a => a.id === f.to_account_id)
+  const set = (patch: any) => setF({ ...f, ...patch })
+  const pickAcc = (id: string) => { const a = accounts.find(x => x.id === id); set({ account_id: id || null, currency: a?.currency || f.currency }) }
+  const cross = f.direction === 'transfer' && acc && to && acc.currency !== to.currency
   return <Modal title={t('add_transaction')} onClose={onClose}><div className="form">
-    <Chips options={['out', 'in'] as const} value={f.direction} onChange={v => setF({ ...f, direction: v })} render={o => t('dir_tx_' + o)} />
-    <div className="row"><Field label={t('amount')}><input type="number" min={0} step="0.01" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></Field>
-      <Field label={t('date')}><input type="date" value={f.tx_date} onChange={e => setF({ ...f, tx_date: e.target.value })} /></Field></div>
-    <Field label={t('category')}><select value={f.category} onChange={e => setF({ ...f, category: e.target.value })}>{CATEGORIES.map(c => <option key={c} value={c}>{t('cat_' + c)}</option>)}</select></Field>
-    <Field label={t('note')}><SmartField value={f.note || ''} onChange={v => setF({ ...f, note: v })} placeholder={t('web_tx_ph')} /></Field>
+    <div className="seg3">{(['out', 'in', 'transfer'] as const).map(d => <button key={d} type="button" className={f.direction === d ? 'on' : ''} onClick={() => set({ direction: d })}>{t('dir_tx_' + d)}</button>)}</div>
+    <div className="row"><Field label={t('amount')}><input type="number" min={0} step="0.01" value={f.amount} onChange={e => set({ amount: e.target.value })} /></Field>
+      <Field label={t('currency')}><select value={f.currency} onChange={e => set({ currency: e.target.value })}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></Field></div>
+    {accounts.length > 0 && <Field label={f.direction === 'transfer' ? t('mn_from') : t('mn_account')}><select value={f.account_id || ''} onChange={e => pickAcc(e.target.value)}><option value="">—</option>{accounts.map(a => <option key={a.id} value={a.id}>{ACC_ICON[a.type] || '💳'} {a.title} · {a.currency}</option>)}</select></Field>}
+    {f.direction === 'transfer' && <Field label={t('mn_to')}><select value={f.to_account_id || ''} onChange={e => set({ to_account_id: e.target.value || null })}><option value="">—</option>{accounts.filter(a => a.id !== f.account_id).map(a => <option key={a.id} value={a.id}>{ACC_ICON[a.type] || '💳'} {a.title} · {a.currency}</option>)}</select></Field>}
+    {cross && <Field label={t('mn_to_amount', { c: to!.currency })}><input type="number" min={0} value={f.to_amount ?? ''} onChange={e => set({ to_amount: e.target.value })} /></Field>}
+    {f.direction === 'transfer' && acc?.type === 'business' && to && to.type !== 'business' && <p className="info-box small">{t('mn_personal_draw')}</p>}
+    {f.direction !== 'transfer' && <Field label={t('category')}><select value={f.category} onChange={e => set({ category: e.target.value })}>{CATEGORIES.map(c => <option key={c} value={c}>{t('cat_' + c)}</option>)}</select></Field>}
+    {f.direction !== 'transfer' && people.length > 0 && <Field label={t('mn_for_whom')}><select value={f.person_id || ''} onChange={e => set({ person_id: e.target.value || null })}><option value="">—</option>{people.map(p => <option key={p.id} value={p.id}>{p.icon || '👤'} {p.name}</option>)}</select></Field>}
+    <Field label={t('date')}><input type="date" value={f.tx_date} onChange={e => set({ tx_date: e.target.value })} /></Field>
+    <Field label={t('note')}><SmartField value={f.note || ''} onChange={v => set({ note: v })} placeholder={t('web_tx_ph')} /></Field>
     <Attachments ownerTable="transactions" ownerId={f.id} />
-    <Btn kind="primary" onClick={() => { if (!(Number(f.amount) > 0)) return; store.save('transactions', { ...f, amount: Number(f.amount) }); onClose() }}>{t('save')}</Btn>
+    <div className="row end"><Btn onClick={onClose}>{t('cancel')}</Btn><Btn kind="primary" disabled={!(Number(f.amount) > 0) || (f.direction === 'transfer' && (!f.account_id || !f.to_account_id))} onClick={() => {
+      store.save('transactions', { ...f, amount: Number(f.amount), to_amount: f.to_amount != null && f.to_amount !== '' ? Number(f.to_amount) : null, personal_draw: f.direction === 'transfer' && acc?.type === 'business' && to?.type !== 'business' })
+      toast(t('saved')); onClose() }}>{t('save')}</Btn></div>
   </div></Modal>
 }
-function Transactions() {
+export const CURRENCIES = ['EUR', 'DZD', 'USD', 'GBP', 'MAD', 'TND', 'SAR', 'AED', 'CAD', 'CHF']
+export const ACC_ICON: Record<string, string> = { cash: '💵', bank: '🏦', card: '💳', saving: '🐷', gold: '🪙', business: '🏢' }
+export function Transactions() {
   const { t, lang, nav } = useApp()
   const mk = monthKey(nav.date)
   const txs = useRows('transactions', x => x.tx_date?.startsWith(mk), [mk]).sort((a, b) => b.tx_date.localeCompare(a.tx_date))
@@ -105,7 +124,7 @@ function Transactions() {
   </Card>
 }
 
-function Bills() {
+export function Bills() {
   const { t, store, lang, nav, profile } = useApp()
   const bills = useRows('bills')
   const txs = useRows('transactions')
@@ -115,7 +134,7 @@ function Bills() {
   return <div className="grid2">
     <Card title={t('upcoming_dues')} icon="📅">
       {dues.length ? <ul className="simple">{dues.map(({ bill, date }) => { const paid = isPaid(bill, date, txs); return <li key={bill.id + date} className={paid ? 'done' : ''}>
-        <b>{fmtDate(date, lang, { day: 'numeric', month: 'short' })}</b> {bill.title} · {t('planned')}: {fmtMoney(Number(bill.planned_amount || 0), profile.currency || 'DZD', lang)}
+        <b>{fmtDate(date, lang, { day: 'numeric', month: 'short' })}</b> {bill.title} · {t('planned')}: {fmtMoney(Number(bill.planned_amount || 0), profile.base_currency || profile.currency || 'EUR', lang)}
         {paid ? <small className="tag">✓ {t('bs_paid')}</small> : <Btn kind="ghost" onClick={() => setPay({ bill, date })}>{t('confirm_payment')}</Btn>}
       </li> })}</ul> : <Empty>{t('no_dues')}</Empty>}
       <p className="muted small">{t('bill_not_paid_until_confirmed')}</p>
@@ -145,8 +164,9 @@ function PayDialog({ bill, date, onClose }: { bill: Row; date: string; onClose: 
   </div></Modal>
 }
 
-function Debts() {
-  const { t, store, lang, nav } = useApp()
+export function Debts() {
+  const { t, store, lang, nav, profile } = useApp()
+  const B = profile.base_currency || profile.currency || 'EUR'
   const debts = useRows('debts')
   const txs = useRows('transactions')
   const [f, setF] = useState({ direction: 'i_owe', counterparty: '', principal: '', due_date: '' })
@@ -154,9 +174,9 @@ function Debts() {
   return <div className="grid2">
     {(['i_owe', 'owed_to_me'] as const).map(dir => <Card key={dir} title={t(dir)} icon={dir === 'i_owe' ? '📤' : '📥'}>
       {debts.filter(d => d.direction === dir).map(d => { const rem = debtRemaining(d, txs); return <div key={d.id} className="debt">
-        <b>{d.counterparty}</b> · {t('remaining')}: {fmtMoney(rem, 'DZD', lang)} / {fmtMoney(Number(d.principal), 'DZD', lang)}
+        <b>{d.counterparty}</b> · {t('remaining')}: {fmtMoney(rem, B, lang)} / {fmtMoney(Number(d.principal), B, lang)}
         <div className="bar"><i style={{ width: `${(1 - rem / Number(d.principal)) * 100}%` }} /></div>
-        <ul className="simple small">{txs.filter(x => x.debt_id === d.id).map(x => <li key={x.id}>{x.tx_date}: {fmtMoney(Number(x.amount), 'DZD', lang)}</li>)}</ul>
+        <ul className="simple small">{txs.filter(x => x.debt_id === d.id).map(x => <li key={x.id}>{x.tx_date}: {fmtMoney(Number(x.amount), B, lang)}</li>)}</ul>
         {rem > 0 && <Btn kind="ghost" onClick={() => setPay(d)}>{t(dir === 'i_owe' ? 'record_payment' : 'record_collection')}</Btn>}
       </div> })}
     </Card>)}
@@ -169,15 +189,16 @@ function Debts() {
     {pay && <TxForm onClose={() => setPay(null)} initial={{ direction: pay.direction === 'i_owe' ? 'out' : 'in', debt_id: pay.id, category: 'other', note: pay.counterparty, tx_date: nav.date }} />}
   </div>
 }
-function Savings() {
-  const { t, store, lang } = useApp()
+export function Savings() {
+  const { t, store, lang, profile } = useApp()
+  const B = profile.base_currency || profile.currency || 'EUR'
   const goals = useRows('savings_goals')
   const txs = useRows('transactions', x => !!x.goal_id)
   const [f, setF] = useState({ title: '', target: '' })
   const [dep, setDep] = useState<Row | null>(null)
   return <div className="grid2">
     {goals.map(g => { const saved = txs.filter(x => x.goal_id === g.id).reduce((s, x) => s + Number(x.amount), 0); return <Card key={g.id} title={g.title} icon="🐷">
-      <p>{fmtMoney(saved, 'DZD', lang)} / {fmtMoney(Number(g.target), 'DZD', lang)}</p><div className="bar"><i style={{ width: `${Math.min(100, (saved / Number(g.target)) * 100)}%` }} /></div>
+      <p>{fmtMoney(saved, B, lang)} / {fmtMoney(Number(g.target), B, lang)}</p><div className="bar"><i style={{ width: `${Math.min(100, (saved / Number(g.target)) * 100)}%` }} /></div>
       <Btn kind="ghost" onClick={() => setDep(g)}>＋ {t('deposit')}</Btn>
     </Card> })}
     <Card title={t('add_goal')} icon="＋"><div className="form">

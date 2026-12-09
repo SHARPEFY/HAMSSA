@@ -61,6 +61,8 @@ function usePulse() {
   const x = useLinkInput()
   const paths = useRows('paths', p => !['done', 'dropped'].includes(p.stage) && !['achieved', 'closed'].includes(p.status))
   const projs = useRows('items', r => r.kind === 'note' && r.rec === 'project' && (r.status || 'active') === 'active')
+  const pausesOn = useRows('items', r => r.kind === 'note' && r.rec === 'pause' && !r.ended_at)
+  const achieved = useRows('paths', r => r.stage === 'done').length + useRows('items', r => (r.rec === 'achievement' || !!r.challenge_resolved || (r.rec === 'project' && r.status === 'done')) && !r.deleted_at).length
   const overdueIn = (g: string) => x.groups[g].filter(p => x.overdueContacts.includes(p.name)).length
   const pulse = (part: WorldPart): string => {
     switch (part.k) {
@@ -71,8 +73,10 @@ function usePulse() {
       case 'parents': case 'relatives': case 'friends': { const o = overdueIn(part.k); return o ? t('pl_waiting', { n: o }) : x.groups[part.k].length ? t('pl_people', { n: x.groups[part.k].length }) : '' }
       case 'house': return x.lowStock ? t('pl_low', { n: x.lowStock }) : ''
       case 'projects': return x.activeProjects ? t('pl_projects', { n: x.activeProjects }) : ''
-      case 'pt_faith': case 'pt_self': case 'pt_personal': case 'pt_family': case 'pt_work': { const n = projs.filter(p => (p.ptype || 'work') === part.k.slice(3)).length; return n ? t('pl_projects', { n }) : '' }
+      case 'pt_faith': case 'pt_personal': case 'pt_family': case 'pt_work': case 'pt_learning': { const n = part.k === 'pt_learning' ? x.tracks : projs.filter(p => (p.ptype || 'work') === part.k.slice(3)).length; return n ? t('pl_projects', { n }) : '' }
       case 'learning': return x.learnToday.length ? '📚 ' + x.learnToday[0].title : x.tracks ? t('pl_tracks', { n: x.tracks }) : ''
+      case 'pauses': return pausesOn.length ? t('pl_paused', { n: pausesOn.length }) : ''
+      case 'achievements': return achieved ? t('pl_achievements', { n: achieved }) : ''
       case 'money': return x.billsSoon.length ? t('pl_bills', { n: x.billsSoon.length }) : ''
       default: return ''
     }
@@ -97,10 +101,9 @@ function LinksCard({ world }: { world?: string }) {
 const openPart = (go: any, p: WorldPart) => go({ domain: p.domain, sub: p.sub })
 
 export function LifeHub() {
-  const { t, go, lang, today, store } = useApp()
+  const { t, go, lang, today } = useApp()
   const { pulse } = usePulse()
   const w = whisperOfDay(today, lang)
-  const waitingIdeas = store.all('captures').filter((c: Row) => !c.processed_to && !c.deleted_at).length
   return <div className="life">
     <div className="life-head"><h2>{t('life_title')}</h2><p className="muted small">«{w.text}»</p></div>
     <LinksCard />
@@ -115,8 +118,7 @@ export function LifeHub() {
       <button onClick={() => go({ view: 'log' })}>📜<small>{t('lt2_log')}</small></button>
       <button onClick={() => go({ view: 'tracker' })}>📊<small>{t('lt2_review')}</small></button>
       <button onClick={() => go({ view: 'agenda' })}>📆<small>{t('lt2_agenda')}</small></button>
-      <button onClick={() => go({ domain: 'habits' })}>🔁<small>{t('lt2_habits')}</small></button>
-      <button onClick={() => go({ view: 'inbox' })}>📥<small>{t('lt2_ideas')}{waitingIdeas ? ` (${waitingIdeas})` : ''}</small></button>
+
     </div>
     <p className="center"><button className="link small" onClick={() => go({ view: 'settings' })}>⚙️ {t('life_customize')}</button></p>
     <p className="muted small center">{t('life_method')}</p>

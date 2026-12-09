@@ -14,6 +14,9 @@ import { PlanForm } from './worship'
 import { ItemForm, challengeProgress } from './items'
 import { HealthBadge, SpaceBar, SpaceHome, SpacesOverview, spaceOf, useProjectHealth, useSpace } from './spaces'
 import { WebButton } from './web'
+import { TxForm } from './budget'
+import { asToken, norm, parseTags, tagKey } from '../lib/tags'
+import { PauseCard } from './pauses'
 
 const STAGES = ['todo', 'doing', 'done'] as const
 const WORK_TABS = ['dash', 'projects', 'focus', 'notes'] as const
@@ -30,6 +33,7 @@ export function WorkStudyScreen({ domain }: { domain: 'work' | 'learning' }) {
   const tab = typed ? 'projects' : tabs.includes(nav.sub || '') ? nav.sub! : 'dash'
   const px = work ? 'wk_' : 'ln_'
   return <div>
+    <PauseCard part={!work || typed === 'learning' ? 'learning' : 'work'} />
     {work && (!typed || typed === 'work') && <SpaceBar />}
     {!(typed && typed !== 'work') && <div className="ws-tabs">{tabs.map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k, id: undefined }, true)}>{t(px + k)}</button>)}</div>}
     {work ? <>
@@ -117,26 +121,17 @@ function LearnDashboard() {
 // ───────────── projects ─────────────
 const PSTATUS = ['idea', 'active', 'paused', 'done'] as const
 /** Every project of her life has a type; learning projects open the learning tools. */
-export const PTYPES: [string, string][] = [['personal', '👤'], ['self', '💗'], ['learning', '🎓'], ['work', '💼'], ['family', '👨‍👩‍👧'], ['faith', '🕌']]
+export const PTYPES: [string, string][] = [['work', '💼'], ['learning', '🎓'], ['family', '👨‍👩‍👧'], ['personal', '👤'], ['faith', '🕌']]
 const FAMILY_FOR = ['kids', 'parents', 'relatives', 'home', 'other'] as const
-export const ptypeOf = (p: Row) => p.ptype || 'work'
+export const ptypeOf = (p: Row) => p.ptype === 'self' ? 'personal' : p.ptype || 'work'
 const ptIcon = (k: string) => (PTYPES.find(x => x[0] === k) || PTYPES[3])[1]
 /** Quick starts per type: a project, optionally with its daily/weekly habit or challenge. */
 interface Tpl { k: string; type: string; icon: string; habit?: { freq: 'daily' | 'weekly'; interval: number; byweekday?: number[] }; days?: number; domain?: string; open?: 'wird' | 'hifz' | 'track' }
 export const TEMPLATES: Tpl[] = [
-  { k: 'khatma', type: 'faith', icon: '📗', open: 'wird' }, { k: 'hifz', type: 'faith', icon: '🧠', open: 'hifz' },
-  { k: 'fast_mt', type: 'faith', icon: '🌙', habit: { freq: 'weekly', interval: 1, byweekday: [1, 4] }, domain: 'worship' },
-  { k: 'qiyam', type: 'faith', icon: '🌃', habit: { freq: 'daily', interval: 1 }, days: 40, domain: 'worship' },
-  { k: 'sadaqa_fri', type: 'faith', icon: '💝', habit: { freq: 'weekly', interval: 1, byweekday: [5] }, domain: 'worship' },
-  { k: 'ilm', type: 'faith', icon: '🎓', open: 'track' }, { k: 'challenge40', type: 'faith', icon: '🎯', habit: { freq: 'daily', interval: 1 }, days: 40, domain: 'worship' },
-  { k: 'gratitude30', type: 'self', icon: '🤍', habit: { freq: 'daily', interval: 1 }, days: 30, domain: 'hamasat' },
-  { k: 'screen21', type: 'self', icon: '📵', habit: { freq: 'daily', interval: 1 }, days: 21, domain: 'hamasat' },
-  { k: 'calm21', type: 'self', icon: '🌬️', habit: { freq: 'daily', interval: 1 }, days: 21, domain: 'hamasat' },
-  { k: 'therapy', type: 'self', icon: '🧠' },
-  { k: 'sport', type: 'personal', icon: '🚶‍♀️', habit: { freq: 'weekly', interval: 1, byweekday: [0, 2, 4] }, days: 30, domain: 'health' },
-  { k: 'declutter', type: 'personal', icon: '🧹' }, { k: 'books', type: 'personal', icon: '📚' }, { k: 'skill', type: 'personal', icon: '🍳', open: 'track' },
-  { k: 'kids_project', type: 'family', icon: '👧' }, { k: 'parents_call', type: 'family', icon: '👵', habit: { freq: 'weekly', interval: 1, byweekday: [5] }, domain: 'family' },
-  { k: 'home_reno', type: 'family', icon: '🏡' }, { k: 'family_trip', type: 'family', icon: '✈️' },
+  { k: 'waqf', type: 'faith', icon: '🕌' }, { k: 'halaqa', type: 'faith', icon: '📖' }, { k: 'charity', type: 'faith', icon: '🤝' }, { k: 'umrah', type: 'faith', icon: '🕋' }, { k: 'ilm', type: 'faith', icon: '🎓', open: 'track' },
+  { k: 'declutter', type: 'personal', icon: '🧹' }, { k: 'book_write', type: 'personal', icon: '✍️' }, { k: 'books', type: 'personal', icon: '📚' }, { k: 'skill', type: 'personal', icon: '🍳', open: 'track' },
+  { k: 'kids_project', type: 'family', icon: '👧' }, { k: 'home_reno', type: 'family', icon: '🏡' }, { k: 'family_trip', type: 'family', icon: '✈️' }, { k: 'family_event', type: 'family', icon: '🎉' },
+  { k: 'course', type: 'learning', icon: '💻', open: 'track' }, { k: 'language', type: 'learning', icon: '🗣️', open: 'track' }, { k: 'degree', type: 'learning', icon: '🎓', open: 'track' },
 ]
 function TypeHeader({ type, onCreate }: { type: string; onCreate: (tpl: string) => void }) {
   const { t, go } = useApp()
@@ -152,7 +147,27 @@ function TypeHeader({ type, onCreate }: { type: string; onCreate: (tpl: string) 
     {track && <TrackForm initial={{ id: '' as any, ltype: type === 'faith' ? 'religious' : 'skill', schedule: 'flexible', methods: [], level: 'beginner' }} onClose={() => setTrack(false)} onCreated={id => go({ domain: 'learning', sub: 'study', id })} />}
   </Card>
 }
-const PORDER: [string, string][] = [['active', '🚀'], ['idea', '💡'], ['paused', '⏸️'], ['done', '✅']]
+const PORDER: [string, string][] = [['active', '🚀'], ['idea', '💡'], ['paused', '⏸️'], ['done', '🏆']]
+const P_STAGES = ['idea', 'dream', 'goal', 'plan', 'doing', 'done'] as const
+const P_ICON: Record<string, string> = { idea: '💡', dream: '🌟', goal: '🎯', plan: '🗺️', doing: '🚀', done: '🏆' }
+export const projectStage = (p: Row, started: boolean) => p.status === 'done' ? 'done' : p.stage6 || ((p.status || 'active') === 'idea' ? 'idea' : started ? 'doing' : 'plan')
+/** The six stages on every project; «did it come true?» uses the success criterion, then it goes to «إنجازاتي». */
+function ProjectStages({ p, tasksDone }: { p: Row; tasksDone: number }) {
+  const { t, today, toast } = useApp()
+  const save = useSaveRec()
+  const sessions = useRecs('session', s => s.parent_id === p.id, [p.id])
+  const st = projectStage(p, tasksDone > 0 || sessions.length > 0)
+  const [check, setCheck] = useState(false)
+  return <>
+    <div className="stepper">{P_STAGES.map(s => <span key={s} className={`${s === st ? 'on' : ''} ${P_STAGES.indexOf(s) < P_STAGES.indexOf(st as any) ? 'past' : ''}`}><span>{P_ICON[s]}</span><small>{t('sg_' + s)}</small></span>)}</div>
+    {p.success_criteria && <p className="small">✔️ {t('dr_success')}: <b>{p.success_criteria}</b></p>}
+    {st !== 'done' && (p.status || 'active') !== 'idea' && <button className="link small" onClick={() => setCheck(true)}>🏆 {t('dn2_check')}</button>}
+    {check && <Modal title={'🏆 ' + t('dn2_check')} onClose={() => setCheck(false)}><div className="form">
+      <p>{p.success_criteria ? t('dc_question', { c: p.success_criteria }) : t('dc_question_free')}</p>
+      <div className="row end"><Btn onClick={() => setCheck(false)}>{t('dc_not_yet')}</Btn><Btn kind="primary" onClick={() => { save('project', { ...p, status: 'done', stage6: 'done', done_on: today }); toast('🏆 ' + t('dr_achieved_toast')); setCheck(false) }}>🏆 {t('dc_yes')}</Btn></div>
+    </div></Modal>}
+  </>
+}
 function Projects({ domain }: { domain: string }) {
   const { t, nav, go, today, lang } = useApp()
   const { spaces, current } = useSpace()
@@ -238,6 +253,7 @@ function ProjectView({ p }: { p: Row }) {
     <div className="crumbs"><Btn kind="ghost" onClick={() => go({ id: undefined })}>‹ {t('ws_projects')}</Btn>{space && <button className="link" style={{ color: space.color }} onClick={() => { setCurrent(space.id); go({ sub: 'dash', id: undefined }) }}>{space.icon} {space.title}</button>}</div>
     <Card className="proj-head">
       <h2>{p.icon || '💼'} {p.title}</h2>
+      <ProjectStages p={p} tasksDone={done} />
       <p className="muted small"><HealthBadge h={health.h} /> · {t('ps_' + (p.status || 'active'))}{p.client ? ' · ' + p.client : ''}{p.deadline ? ' · ⏳ ' + fmtDate(p.deadline, lang, { day: 'numeric', month: 'long' }) + ` (${t('in_days', { n: daysLeft(p.deadline, today) })})` : ''}</p>
       <div className="row"><span className="bal-track grow"><i style={{ width: `${Math.round(health.progress * 100)}%` }} /></span><small>{done}/{tasks.length}</small></div>
       <div className="action-row">
@@ -276,6 +292,7 @@ function ProjectView({ p }: { p: Row }) {
         {rate ? <><p>{t('ws_unbilled', { h: Math.round(unbilled / 6) / 10, a: fmtMoney(Math.round((unbilled / 60) * rate * 100) / 100, cur, lang) })}</p>
           {unbilled > 0 && <Btn onClick={bill}>💰 {t('ws_bill')}</Btn>}</> : <p className="muted small">{t('ws_rate_hint')}</p>}
       </Card>
+      <ProjectMoney p={p} />
       <Card title={t('notes')} icon="📝"><AutoText rows={5} value={p.notes || ''} placeholder={t('notes_ideas')} onSave={v => save('project', { ...p, notes: v })} /></Card>
     </div>
     {taskForm && <TaskForm p={p} space={space} initial={taskForm} onClose={() => setTaskForm(null)} />}
@@ -357,6 +374,7 @@ export function ProjectForm({ p, onClose, onCreated, template }: { p: Row; onClo
     {pt === 'work' && spaces.length > 0 && <Field label={t('sp_space') + ' *'}><select className={needSpace ? 'need' : ''} value={f.space_id || ''} onChange={e => setF({ ...f, space_id: e.target.value || null })}><option value="">{t('sp_choose')}</option>{spaces.map(s => <option key={s.id} value={s.id}>{s.icon} {s.title}</option>)}</select></Field>}
     {needSpace && <p className="warn small">⚠ {t('sp_need_space')}</p>}
     <Field label={t('ws_status')}><div className="seg4">{PSTATUS.map(st => <button key={st} className={(f.status || 'active') === st ? 'on' : ''} onClick={() => setF({ ...f, status: st })}>{t('ps_' + st)}</button>)}</div></Field>
+    <Field label={t('dr_success')}><input value={f.success_criteria || ''} onChange={e => setF({ ...f, success_criteria: e.target.value })} placeholder={t('pj_success_ph')} /></Field>
     <div className="row"><Field label={t('ws_start_date')}><input type="date" value={f.start || ''} onChange={e => setF({ ...f, start: e.target.value || null })} /></Field><Field label={t('ws_deadline')}><input type="date" value={f.deadline || ''} onChange={e => setF({ ...f, deadline: e.target.value || null })} /></Field></div>
     {pt === 'work' && <div className="row"><Field label={t('ws_client')}><input value={f.client || ''} onChange={e => setF({ ...f, client: e.target.value })} /></Field><Field label={t('ws_rate')}><input type="number" min={0} className="num" value={f.rate || ''} onChange={e => setF({ ...f, rate: Number(e.target.value) || null })} /></Field></div>}
     <div className="row end">
@@ -732,3 +750,17 @@ function Reading() {
 }
 
 // ───────────── goals (OKR) ─────────────
+/** Money of a project: what was booked with it (by link or by #name), in and out, per currency. */
+function ProjectMoney({ p }: { p: Row }) {
+  const { t, lang } = useApp()
+  const txs = useRows('transactions', x => !x.deleted_at)
+  const key = '#' + norm(asToken(p.title))
+  const mine = txs.filter(x => x.project_id === p.id || parseTags(x.note || '').some(tg => tagKey(tg) === key))
+  const [tx, setTx] = useState<any>(null)
+  const by = new Map<string, { in: number; out: number }>()
+  for (const x of mine) { const c = x.currency || 'EUR'; const v = by.get(c) || { in: 0, out: 0 }; v[x.direction === 'in' ? 'in' : 'out'] += Number(x.amount || 0); by.set(c, v) }
+  return <Card title={t('pm_title')} icon="💰" action={<span className="row"><Btn kind="ghost" onClick={() => setTx({ direction: 'out' })}>－</Btn><Btn kind="ghost" onClick={() => setTx({ direction: 'in' })}>＋</Btn></span>}>
+    {by.size ? [...by.entries()].map(([c, v]) => <p key={c} className="small">{t('pm_in')} <b>{fmtMoney(v.in, c, lang)}</b> · {t('pm_out')} <b>{fmtMoney(v.out, c, lang)}</b> · {t('pm_net')} <b className={v.in - v.out < 0 ? 'warn' : ''}>{fmtMoney(v.in - v.out, c, lang)}</b></p>) : <p className="muted small">{t('pm_empty')}</p>}
+    {tx && <TxForm initial={{ ...tx, project_id: p.id, space_id: p.space_id || null, category: 'work', note: '#' + asToken(p.title) + ' ' }} onClose={() => setTx(null)} />}
+  </Card>
+}
