@@ -5,6 +5,7 @@ const GenericDomain = lazy(() => import('./paths').then(m => ({ default: m.Gener
 const YearView = lazy(() => import('./balance').then(m => ({ default: m.YearView })))
 const LifeHub = lazy(() => import('./life').then(m => ({ default: m.LifeHub })))
 const LifeLog = lazy(() => import('./lifelog').then(m => ({ default: m.LifeLog })))
+const TagScreen = lazy(() => import('./web').then(m => ({ default: m.TagScreen })))
 const WorldScreen = lazy(() => import('./life').then(m => ({ default: m.WorldScreen })))
 const WorkStudyScreen = lazy(() => import('./work').then(m => ({ default: m.WorkStudyScreen })))
 const KidsScreen = lazy(() => import('./kids').then(m => ({ default: m.KidsScreen })))
@@ -262,7 +263,7 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
 
   const wk = worldOf(nav.domain)
   const part = wk ? WORLDS.find(w => w.k === wk)!.parts.find(p => p.domain === nav.domain && (!p.sub || p.sub === nav.sub)) || WORLDS.find(w => w.k === wk)!.parts.find(p => p.domain === nav.domain) : null
-  const crumbPart = nav.domain && WORLDS.some(w => w.k === nav.domain) ? t('wl_' + nav.domain) : part ? part.icon + ' ' + t('wp_' + part.k) : nav.domain ? (DOMAINS.find(d => d.k === nav.domain)?.icon || '') + ' ' + t('d_' + nav.domain) : ''
+  const crumbPart = nav.domain === 'tag' ? '🕸️ ' + String(nav.sub || '').replace(/_/g, ' ') : nav.domain && WORLDS.some(w => w.k === nav.domain) ? t('wl_' + nav.domain) : part ? part.icon + ' ' + t('wp_' + part.k) : nav.domain ? (DOMAINS.find(d => d.k === nav.domain)?.icon || '') + ' ' + t('d_' + nav.domain) : ''
   return <AppCtx.Provider value={ctx}>
     <div className="app">
       <header className="top">
@@ -314,6 +315,7 @@ function DomainRouter({ domain }: { domain: string }) {
     case 'work': case 'learning': return <WorkStudyScreen domain={domain} />
     case 'kids': return <KidsScreen />
     case 'me': case 'bayti': case 'projects': return <WorldScreen world={domain} />
+    case 'tag': return <TagScreen />
     case 'money': return <BudgetScreen />
     case 'habits': return <GenericDomain domain={domain} />
     default: return <DayView />

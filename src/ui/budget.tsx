@@ -4,6 +4,7 @@ import { firesOn } from '../lib/agenda'
 import type { Row } from '../lib/tables'
 import { Btn, Card, Chips, Empty, Field, Modal, fmtDate, fmtMoney, useApp, useRows } from './core'
 import { Attachments } from './attachments'
+import { SmartField } from './web'
 
 export const CATEGORIES = ['home', 'family', 'education', 'health', 'work', 'food', 'transport', 'bills', 'gifts', 'sadaqa', 'savings', 'other'] as const
 
@@ -88,7 +89,7 @@ export function TxForm({ onClose, initial }: { onClose: () => void; initial?: Pa
     <div className="row"><Field label={t('amount')}><input type="number" min={0} step="0.01" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></Field>
       <Field label={t('date')}><input type="date" value={f.tx_date} onChange={e => setF({ ...f, tx_date: e.target.value })} /></Field></div>
     <Field label={t('category')}><select value={f.category} onChange={e => setF({ ...f, category: e.target.value })}>{CATEGORIES.map(c => <option key={c} value={c}>{t('cat_' + c)}</option>)}</select></Field>
-    <Field label={t('note')}><input value={f.note || ''} onChange={e => setF({ ...f, note: e.target.value })} /></Field>
+    <Field label={t('note')}><SmartField value={f.note || ''} onChange={v => setF({ ...f, note: v })} placeholder={t('web_tx_ph')} /></Field>
     <Attachments ownerTable="transactions" ownerId={f.id} />
     <Btn kind="primary" onClick={() => { if (!(Number(f.amount) > 0)) return; store.save('transactions', { ...f, amount: Number(f.amount) }); onClose() }}>{t('save')}</Btn>
   </div></Modal>

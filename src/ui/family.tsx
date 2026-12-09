@@ -9,6 +9,7 @@ import type { Row } from '../lib/tables'
 import { AutoText, Btn, Card, Chips, Empty, Field, Modal, fmtDate, useApp, useRows } from './core'
 import { DomainItems } from './health'
 import { useRecs, useSaveRec } from './records'
+import { WebButton } from './web'
 
 const RHYTHMS = [0, 1, 3, 7, 14, 30, 90] as const
 const CONTACT = [['call', '📞'], ['visit', '🏠'], ['message', '💬'], ['gift', '🎁'], ['help', '🤝']] as const
@@ -99,7 +100,7 @@ function PersonScreen({ id }: { id: string }) {
     <Btn kind="ghost" onClick={() => go({ id: undefined })}>‹ {t('d_family')}</Btn>
     <h2>{p.icon} {p.name} <Btn kind="ghost" onClick={() => setEdit(true)}>✎</Btn></h2>
     <p className="muted">{t('rel_' + (p.relation || 'other'))} · {t('lv_' + livingOf(p))}{livingOf(p) === 'other_parent' && (p.custody_days || []).length ? ' · ' + t('lv_with_me_on') + ' ' + p.custody_days.map((w: number) => t('wd_' + w)).join('، ') : ''}</p>
-    {isChild(p.relation) && <p><Btn onClick={() => go({ domain: 'kids', sub: undefined, id })}>🧒 {t('open_kid_space')}</Btn></p>}
+    <div className="row wrap">{isChild(p.relation) && <Btn onClick={() => go({ domain: 'kids', sub: undefined, id })}>🧒 {t('open_kid_space')}</Btn>}<WebButton sym="@" name={p.name} /></div>
     <div className="grid2">
       {tracksContact(p) ? <Card title={t('fam_connection')} icon="🤍">
         <div className="row"><Warmth w={Number(p.rhythm) > 0 ? w.warmth : 1} /><span>{w.days === null ? t('fam_never') : t('fam_days_since', { n: w.days })}</span></div>

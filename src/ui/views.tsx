@@ -6,6 +6,7 @@ import { TABLE_NAMES, type Row, type TableName } from '../lib/tables'
 import { Btn, Card, Chips, Empty, Field, Modal, Ring, fmtDate, useApp, useRows } from './core'
 import { ItemForm, OccRow } from './items'
 import { TxForm } from './budget'
+import { AmountHint, SmartField } from './web'
 
 // ───────────── Agenda (all domains) ─────────────
 export function AgendaAll() {
@@ -99,6 +100,7 @@ export function CaptureButton() {
   const [body, setBody] = useState('')
   const [form, setForm] = useState<any>(null)
   const [tx, setTx] = useState(false)
+  const [amt, setAmt] = useState<{ value: number; currency: string } | null>(null)
   const save = async () => {
     if (kind === 'task' || kind === 'appointment') { setForm({ kind, title: body, current_date_: nav.date }); setOpen(false); return }
     if (kind === 'expense') { setTx(true); setOpen(false); return }
@@ -111,13 +113,14 @@ export function CaptureButton() {
     {open && <Modal title={t('quick_capture')} onClose={() => setOpen(false)}>
       <div className="form">
         <Chips options={CAPTURE_KINDS} value={kind} onChange={setKind} render={o => t('ck_' + o)} />
-        <textarea autoFocus rows={3} value={body} onChange={e => setBody(e.target.value)} placeholder={t('capture_placeholder')} />
+        <SmartField multiline rows={3} autoFocus value={body} onChange={setBody} placeholder={t('capture_placeholder')} />
+        <AmountHint text={body} onUse={a => { setAmt(a); setTx(true); setOpen(false) }} />
         <p className="muted small">{t('capture_hint')}</p>
         <div className="row end"><Btn kind="primary" onClick={save}>{t('save')}</Btn></div>
       </div>
     </Modal>}
     {form && <ItemForm initial={form} onClose={() => setForm(null)} />}
-    {tx && <TxForm onClose={() => setTx(false)} initial={{ note: body }} />}
+    {tx && <TxForm onClose={() => { setTx(false); setAmt(null); setBody('') }} initial={{ note: body, ...(amt ? { amount: amt.value, currency: amt.currency } : {}) }} />}
   </>
 }
 export function Inbox() {

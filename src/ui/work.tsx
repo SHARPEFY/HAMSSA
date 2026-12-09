@@ -11,6 +11,7 @@ import { AutoText, Btn, Card, Chips, Empty, Field, Modal, Ring, fmtDate, fmtMone
 import { useRecs, useSaveRec } from './records'
 import { DeleteRec } from './home2'
 import { HealthBadge, SpaceBar, SpaceHome, SpacesOverview, spaceOf, useProjectHealth, useSpace } from './spaces'
+import { WebButton } from './web'
 
 const STAGES = ['todo', 'doing', 'done'] as const
 const WORK_TABS = ['dash', 'projects', 'focus', 'notes', 'goals'] as const
@@ -203,6 +204,7 @@ function ProjectView({ p }: { p: Row }) {
       <div className="action-row">
         <Btn kind="primary" onClick={newTask}>＋ {t('ws_add_task')}</Btn>
         <Btn onClick={() => setPhaseForm(true)}>＋ {t('ws_add_phase')}</Btn>
+        <WebButton sym="#" name={p.title} />
         <Btn onClick={() => go({ sub: 'focus', id: p.id })}>⏱️ {t('ws_focus')}</Btn>
         <Btn onClick={() => setEdit(true)}>✎ {t('edit')}</Btn>
       </div>

@@ -6,6 +6,7 @@ import { addDays } from '../lib/dates'
 import type { Row } from '../lib/tables'
 import { DOMAINS } from '../content/library'
 import { Btn, Chips, Field, Modal, useApp, useRows } from './core'
+import { SmartField, TagText } from './web'
 
 export const PRIORITIES = ['critical', 'important', 'normal', 'low'] as const
 export const KINDS = ['task', 'appointment', 'habit', 'routine', 'step', 'study'] as const
@@ -40,7 +41,7 @@ export function ItemForm({ initial, onClose, onSaved }: { initial: Partial<Row>;
   return (
     <Modal title={isNew ? t('add_item') : t('edit_item')} onClose={onClose}>
       <div className="form">
-        <Field label={t('title')}><input autoFocus value={f.title || ''} onChange={e => set('title', e.target.value)} /></Field>
+        <Field label={t('title')}><SmartField autoFocus value={f.title || ''} onChange={v => set('title', v)} /></Field>
         <div className="row">
           <Field label={t('icon')}><input className="icon-in" value={f.icon || ''} onChange={e => set('icon', e.target.value)} placeholder="✨" /></Field>
           <Field label={t('kind')}><select value={f.kind} onChange={e => set('kind', e.target.value)}>{KINDS.map(k => <option key={k} value={k}>{t('kind_' + k)}</option>)}</select></Field>
@@ -75,7 +76,7 @@ export function ItemForm({ initial, onClose, onSaved }: { initial: Partial<Row>;
         <Field label={t('location_link')}><input value={f.location || ''} onChange={e => set('location', e.target.value)} /></Field>
         <Field label={t('reminder')}><select value={f.reminder ?? ''} onChange={e => set('reminder', e.target.value === '' ? null : Number(e.target.value))}>
           <option value="">{t('none')}</option><option value="0">{t('at_time')}</option><option value="15">15 {t('min_before')}</option><option value="60">60 {t('min_before')}</option><option value="1440">{t('day_before')}</option></select></Field>
-        <Field label={t('notes')}><textarea rows={2} value={f.notes || ''} onChange={e => set('notes', e.target.value)} /></Field>
+        <Field label={t('notes')}><SmartField multiline value={f.notes || ''} onChange={v => set('notes', v)} /></Field>
         <div className="row end">
           {!isNew && <Btn kind="danger" onClick={async () => { if (confirm(t('confirm_delete'))) { await store.remove('items', f.id); onClose(); toast(t('moved_to_trash')) } }}>{t('delete')}</Btn>}
           <Btn onClick={onClose}>{t('cancel')}</Btn><Btn kind="primary" onClick={save}>{t('save')}</Btn>
@@ -103,7 +104,7 @@ export function OccRow({ o, day }: { o: Occurrence; day: string }) {
       <div className="occ-main" onClick={() => setEdit(true)}>
         <span className="occ-time" title={it.anchor ? t('an_' + it.anchor.p) : undefined}>{it.anchored ? '🕌' : ''}{it.start_time ? it.start_time.slice(0, 5) : ''}</span>
         <span className="occ-ic">{it.icon || (it.kind === 'appointment' ? '📅' : it.recurrence ? '🔁' : '•')}</span>
-        <span className="occ-title">{it.title}
+        <span className="occ-title"><TagText text={it.title} />
           {person && <small className="tag">{person.icon} {person.name}</small>}
           {o.carried && <small className="tag warn">{t('carried_days', { n: o.overdueDays })}</small>}
           {(it.postpone_count || 0) > 0 && <small className="tag">⏭×{it.postpone_count}</small>}
