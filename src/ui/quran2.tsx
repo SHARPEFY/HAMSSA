@@ -137,7 +137,7 @@ function AddPrior({ m, stored, save, onClose }: { m: Mushaf; stored: MemoMap; sa
 // ───────────── سجلّي وتطوّري ─────────────
 const RTYPES = ['new', 'near', 'far', 'tilawa'] as const
 const GRADES = ['solid', 'slips', 'forgot'] as const
-export function LogScreen() {
+export function LogScreen({manualHifz=false}:{manualHifz?:boolean}) {
   const { t, lang, profile, store } = useApp()
   const [owner, setOwner] = useState<string | null>(null)
   const [riwaya, setRiwaya] = useState<Riwaya>((profile.default_riwaya as Riwaya) || 'hafs')
@@ -145,7 +145,7 @@ export function LogScreen() {
   const { map } = useMemoMap(owner, riwaya, m)
   const all = useRows('quran_progress', q => !q.deleted_at)
   const log = useRows('items', q => q.kind === 'note' && q.rec === 'recital' && !q.deleted_at && (q.owner_id || null) === (owner || null) && q.riwaya === riwaya, [owner, riwaya]).sort((a, b) => String(b.recited_at || b.created_at_local).localeCompare(String(a.recited_at || a.created_at_local)))
-  const [form, setForm] = useState<any>(null)
+  const [form, setForm] = useState<any>(manualHifz ? {rtype:'new'} : null)
   const tz = profile.timezone || 'Europe/Paris'
   return <div>
     <OwnerRiwaya owner={owner} setOwner={setOwner} riwaya={riwaya} setRiwaya={setRiwaya} />

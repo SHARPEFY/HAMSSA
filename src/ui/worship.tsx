@@ -1,3 +1,4 @@
+import { ItemForm } from './items'
 import { LogScreen, MemoScreen, memoId } from './quran2'
 import { GoalCard, LAYERS, LayerSteps, SurahBoard, rebasePlan, seqKey, useQuranGoals } from './qplan'
 import { TajweedTab } from './tajweed'
@@ -99,7 +100,7 @@ export function WorshipScreen() {
     {tab === 'quran' && <QuranTab />}
     {tab === 'qmemo' && <MemoScreen />}
     {tab === 'qplans' && <QuranPlansTab />}
-    {tab === 'qlog' && <LogScreen />}
+    {tab === 'qlog' && <LogScreen manualHifz={nav.id === 'manual-hifz'} />}
     <Suspense fallback={<p className="muted center">…</p>}>
     {tab === 'misbaha' && <Misbaha />}
     {tab === 'adhkar' && <AdhkarTab />}
@@ -401,18 +402,29 @@ function QuranDetail() {
 }
 /** «اليوم»: what is due today — new memorization, review by mastery, wird — and the family circle. */
 function QuranTab() {
-  const { t, nav, go } = useApp()
-  const hifz = useRows('quran_plans', p => p.track === 'hifz' && p.status === 'active')
-  const wird = useRows('quran_plans', p=>p.track==='wird' && p.status==='active' && !p.owner_id)
-  const [newWird, setNewWird] = useState(false)
+  const { t, lang, nav, go } = useApp()
+  const ar = lang === 'ar'
+  const plans = useRows('quran_plans', p=>p.status==='active' && !p.owner_id)
+  const hifz = plans.filter(p=>p.track==='hifz')
+  const positions = useRows('quran_positions')
+  const [adding,setAdding] = useState<Track|null>(null)
+  const [challenge,setChallenge] = useState(false)
+  const challenges = useRows('items',r=>r.quran_challenge && r.challenge_days>0)
   useQuranGoals()
   return <div className="grid2">
-    <Card title={t('tr_wird')} icon="📗">
-      {wird.map(p=><Btn key={p.id} onClick={()=>go({id:'plan:'+p.id})}>{t('tr_wird')} · {p.title} ›</Btn>)}
-      <Btn onClick={()=>setNewWird(true)}>＋ {t('add_plan')} · {t('tr_wird')}</Btn>
+    {TRACKS.map(track=><Card key={track} title={t('tr_'+track)} icon={{wird:'📗',hifz:'🧠',review:'🔄',tadabbur:'💭'}[track]}>
+      {plans.filter(p=>p.track===track).map(p=>{const pos=positions.find(x=>x.scope_key==='plan:'+p.id && x.riwaya===p.riwaya);return <div key={p.id}><MiniPlan plan={p} date={nav.date}/>{pos && <Btn onClick={()=>go({id:'plan:'+p.id})}>🔖 {t('continue')} · {t('page')} {pos.page} · {t('ayah')} {pos.ayah}</Btn>}</div>})}
+      <div className="row wrap"><Btn onClick={()=>setAdding(track)}>＋ {t('add_plan')} · {t('tr_'+track)}</Btn>
+      {track==='hifz' && <Btn onClick={()=>go({sub:'qlog',id:'manual-hifz'})}>✍️ {ar?'تسجيل حفظ يدوي':'Saisir une mémorisation'}</Btn>}</div>
+      {track==='hifz' && <p className="small muted">{ar?'للمتابعة من المصحف، افتحي خطة الحفظ وحدّدي آخر آية حفظتِها.':'Dans ton plan, touche le dernier verset mémorisé et confirme ta progression.'}</p>}
+    </Card>)}
+    {adding && <PlanForm track={adding} onClose={()=>setAdding(null)} />}
+    <Card title={ar?'مساري مع القرآن':'Mon parcours avec le Coran'} icon="🌱">
+      <div className="row wrap"><Btn onClick={()=>go({domain:'paths',sub:undefined,id:undefined})}>{ar?'أحلامي وأهدافي':'Mes rêves et objectifs'}</Btn>
+      <Btn onClick={()=>setChallenge(true)}>＋ {ar?'تحدٍّ قرآني':'Défi coranique'}</Btn></div>
+      {challenges.map(c=><p key={c.id}>{c.title} · {t('ch_days',{n:c.challenge_days})}</p>)}
     </Card>
-    {newWird && <PlanForm track="wird" onClose={()=>setNewWird(false)} />}
-    <QuranTodayCard date={nav.date} />
+    {challenge && <ItemForm initial={{domain:'worship',kind:'habit',title:ar?'موعدي مع القرآن':'Mon rendez-vous avec le Coran',quran_challenge:true,current_date_:nav.date,recurrence:{freq:'daily'},challenge_days:7}} onClose={()=>setChallenge(false)}/>}
     <LayerSteps />
     {hifz.map(p => <HifzReview key={p.id} plan={p} compact />)}
     <FamilyCircle />
