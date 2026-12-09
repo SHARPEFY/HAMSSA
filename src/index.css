@@ -693,3 +693,24 @@ table.zk tr.tot td{font-weight:700}
 .mm-branch::before { content: ''; width: 2px; height: 10px; background: var(--mauve-soft); margin-top: -10px; }
 .mm-branch .mm-kids { border-top-color: var(--sage-soft); padding-top: 8px; gap: 6px; }
 .mm-branch .mm-branch .mm-node { border-color: var(--sage); }
+
+/* ───── خطة = هدف ───── */
+.pf-h { margin: 14px 0 2px; font-size: .98rem; border-top: 1px dashed var(--line); padding-top: 10px; }
+.swap-box { display: flex; align-items: center; gap: 8px; background: var(--mauve-soft); border-radius: 16px; padding: 10px; }
+.swap-end { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.swap-end b { font-size: 1.05rem; }
+.swap-btn { flex: 0 0 48px; height: 48px; border-radius: 50%; border: 0; background: var(--mauve); color: #fff; font-size: 1.4rem; cursor: pointer; }
+.goal-card { border-color: var(--mauve); }
+.layer-sum { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.sb-list { list-style: none; padding: 0; margin: 0; }
+.sb-list li { display: flex; align-items: center; gap: 8px; padding: 9px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.sb-ic { flex: 0 0 26px; text-align: center; }
+.sb-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.sb-layers { display: flex; gap: 2px; }
+.sb-layers i { font-style: normal; opacity: .25; filter: grayscale(1); }
+.sb-layers i.on { opacity: 1; filter: none; }
+.sb-doing { background: color-mix(in srgb, #7fa7d8 12%, transparent); }
+.sb-prior .sb-name b, .sb-done .sb-name b { color: #4d7a48; }
+.ss-block { margin: 6px 0; display: flex; flex-direction: column; gap: 8px; }
+.ss-rule { border-top: 1px dashed var(--line); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.small-q { font-size: 1.2rem !important; line-height: 2; }

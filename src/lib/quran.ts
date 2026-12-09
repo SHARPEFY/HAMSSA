@@ -93,13 +93,14 @@ export interface PlanConfig {
 }
 
 /** Ordered ayah indices for a plan. Backward = surah order reversed, ayahs inside each surah stay in order. */
-export function planSequence(m: Mushaf, cfg: Pick<PlanConfig, 'direction' | 'range'>): number[] {
+export function planSequence(m: Mushaf, cfg: Pick<PlanConfig, 'direction' | 'range'> & { skip_surahs?: number[] | null }): number[] {
   let from = 0, to = m.ayahCount - 1
   if (cfg.range) { from = m.index(cfg.range.from.surah, cfg.range.from.ayah); to = m.index(cfg.range.to.surah, cfg.range.to.ayah) }
   const lo = Math.min(from, to), hi = Math.max(from, to)
-  if (cfg.direction !== 'backward_surahs') { const out: number[] = []; for (let i = lo; i <= hi; i++) out.push(i); return out }
+  const skip = new Set(cfg.skip_surahs || [])   // surahs already memorized before (or outside) the plan
+  if (cfg.direction !== 'backward_surahs') { const out: number[] = []; for (let i = lo; i <= hi; i++) if (!skip.has(m.surahOfAyah[i])) out.push(i); return out }
   const bySurah = new Map<number, number[]>()
-  for (let i = lo; i <= hi; i++) { const s = m.surahOfAyah[i]; if (!bySurah.has(s)) bySurah.set(s, []); bySurah.get(s)!.push(i) }
+  for (let i = lo; i <= hi; i++) { const s = m.surahOfAyah[i]; if (skip.has(s)) continue; if (!bySurah.has(s)) bySurah.set(s, []); bySurah.get(s)!.push(i) }
   return [...bySurah.keys()].sort((a, b) => b - a).flatMap(s => bySurah.get(s)!)
 }
 
