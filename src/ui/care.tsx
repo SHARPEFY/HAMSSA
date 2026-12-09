@@ -10,10 +10,11 @@ import { Attachments } from './attachments'
 import { useRecs, useSaveRec } from './records'
 import { DeleteRec } from './home2'
 
-export const HEALTH_CATS = ['doctor', 'specialist', 'dentist', 'pediatrician', 'lab', 'imaging', 'pharmacy', 'hospital', 'therapist'] as const
+export const HEALTH_CATS = ['doctor', 'specialist', 'dentist', 'pediatrician', 'lab', 'imaging', 'pharmacy', 'hospital', 'therapist', 'herbalist', 'hijama', 'nutritionist', 'ruqya'] as const
+export const ALT_CATS = ['herbalist', 'hijama', 'nutritionist', 'ruqya'] as const
 export const HOME_CATS = ['plumber', 'electrician', 'gas', 'mechanic', 'cleaning', 'internet', 'landlord', 'syndic', 'administration'] as const
 export const KIDS_CATS = ['school', 'teacher', 'nursery', 'coach'] as const
-const CAT_ICON: Record<string, string> = { doctor: '🩺', specialist: '👩‍⚕️', dentist: '🦷', pediatrician: '🧸', lab: '🧪', imaging: '🩻', pharmacy: '💊', hospital: '🏥', therapist: '🧠', plumber: '🔧', electrician: '💡', gas: '🔥', mechanic: '🚗', cleaning: '🧽', internet: '📶', landlord: '🔑', syndic: '🏢', administration: '🏛️', school: '🏫', teacher: '👩‍🏫', nursery: '🍼', coach: '⚽', other: '📇' }
+const CAT_ICON: Record<string, string> = { doctor: '🩺', specialist: '👩‍⚕️', dentist: '🦷', pediatrician: '🧸', lab: '🧪', imaging: '🩻', pharmacy: '💊', hospital: '🏥', therapist: '🧠', herbalist: '🌿', hijama: '🩸', nutritionist: '🥗', ruqya: '📖', plumber: '🔧', electrician: '💡', gas: '🔥', mechanic: '🚗', cleaning: '🧽', internet: '📶', landlord: '🔑', syndic: '🏢', administration: '🏛️', school: '🏫', teacher: '👩‍🏫', nursery: '🍼', coach: '⚽', other: '📇' }
 const isApple = () => /iPhone|iPad|Macintosh/.test(navigator.userAgent)
 
 export function ContactLinks({ c, compact }: { c: Row; compact?: boolean }) {
@@ -68,13 +69,16 @@ export function AppointmentForm({ initial, onClose }: { initial: Row; onClose: (
   const people = useRows('people')
   const [f, setF] = useState<any>({ kind: 'appointment', domain: 'health', current_date_: nav.date || today, reminder: 1440, priority: 'important', flexible: false, bring: {}, questions: [], ...initial })
   const [newDoc, setNewDoc] = useState(false), [q, setQ] = useState('')
+  const herbs = useRecs('herb', h => h.state !== 'stopped')
   const doc = doctors.find(d => d.id === f.doctor_id)
   const set = (patch: any) => setF({ ...f, ...patch })
   const pickDoctor = (id: string) => {
     const d = doctors.find(x => x.id === id)
     if (!d) return set({ doctor_id: null })
     const bring = Object.fromEntries((BRING[d.cat] || BRING.doctor).map(k => [t(k), f.bring?.[t(k)] || false]))
-    set({ doctor_id: id, title: `${d.title}${d.specialty ? " — " + d.specialty : ""}`, icon: CAT_ICON[d.cat] || '🩺', location: d.address || '', phone: d.phone || '', fee: f.fee ?? d.fee ?? null, travel_min: d.travel_min ?? null, bring })
+    const herbLine = !(ALT_CATS as readonly string[]).includes(d.cat) && herbs.length ? t('herb_tell_doctor', { h: herbs.map(h => h.title).join('، ') }) : null
+    set({ doctor_id: id, title: `${d.title}${d.specialty ? " — " + d.specialty : ""}`, icon: CAT_ICON[d.cat] || '🩺', location: d.address || '', phone: d.phone || '', fee: f.fee ?? d.fee ?? null, travel_min: d.travel_min ?? null, bring,
+      questions: herbLine && !(f.questions || []).includes(herbLine) ? [herbLine, ...(f.questions || [])] : f.questions })
   }
   const save = () => {
     if (!f.title?.trim()) return

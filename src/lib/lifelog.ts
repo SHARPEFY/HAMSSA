@@ -17,7 +17,7 @@ const when = (r: Row) => (r.done_at || r.created_at_local || null) as string | n
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']
 const REC_ICON: Record<string, [string, string]> = {
   contact: ['📞', 'family'], session: ['⏱️', 'work'], feed: ['🍼', 'health'], kicks: ['👣', 'health'], measure: ['📏', 'kids'],
-  grade: ['📝', 'learning'], kprayer: ['🕌', 'kids'], star: ['⭐', 'kids'], clean: ['🧽', 'home'], meter: ['🔢', 'home'], knote: ['📝', 'learning'],
+  grade: ['📝', 'learning'], kprayer: ['🕌', 'kids'], need: ['🫶', 'hamasat'], restore: ['🌱', 'hamasat'], star: ['⭐', 'kids'], clean: ['🧽', 'home'], meter: ['🔢', 'home'], knote: ['📝', 'learning'],
 }
 
 export function logEntries(date: string, d: LogData): LogEntry[] {

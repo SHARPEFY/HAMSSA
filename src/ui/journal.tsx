@@ -8,6 +8,10 @@ import type { Row } from '../lib/tables'
 import { FEELINGS } from '../content/library'
 import { Btn, Card, Chips, Empty, Field, Modal, fmtDate, useApp, useRows } from './core'
 import { Attachments } from './attachments'
+import { SmartField } from './web'
+import { parseAmount } from '../lib/tags'
+import { ItemForm } from './items'
+import { TxForm } from './budget'
 
 const TPL_ICON: Record<Template, string> = { free: '✍️', intention: '🌅', muhasaba: '🌙', unsent: '🕊️', capsule: '💌', dream: '💭' }
 const PROMPTS: Partial<Record<Template, string[]>> = {
@@ -114,6 +118,9 @@ export function JournalEditor({ id, tpl, onClose }: { id: string | null; tpl?: T
   const day = e ? entryDay(e) : nav.date
   const timer = useRef<any>(null)
   const sealed = e && isSealed(e, today)
+  const [conv, setConv] = useState<any>(null), [tx, setTx] = useState<any>(null)
+  const dreams = useRows('paths', p => p.stage !== 'done' && p.stage !== 'dropped')
+  const { toast } = useApp()
 
   const persist = (patch: Record<string, any> = {}) => {
     const b = patch.body ?? body
@@ -142,7 +149,14 @@ export function JournalEditor({ id, tpl, onClose }: { id: string | null; tpl?: T
       {template === 'unsent' && <Field label={t('unsent_to')}><input value={to} onChange={ev => setTo(ev.target.value)} placeholder={t('unsent_to_ph')} /></Field>}
       {template === 'capsule' && <Field label={t('capsule_open_on')}><input type="date" min={addDays(today, 1)} value={e?.unlock_on || addDays(today, 365)} onChange={ev => persist({ unlock_on: ev.target.value })} /></Field>}
       {prompts.length > 0 && <ul className="prompts">{prompts.map(p => <li key={p} onClick={() => insert('\n' + t(p) + '\n')}>{t(p)}</li>)}</ul>}
-      <textarea className="journal-text" rows={12} value={body} onChange={ev => onType(ev.target.value)} placeholder={t('jt_ph_' + template)} autoFocus />
+      <SmartField multiline rows={12} className="journal-text" value={body} onChange={onType} placeholder={t('jt_ph_' + template)} autoFocus />
+      {template !== 'unsent' && body.trim().length > 3 && <div className="convert-row"><small className="muted">{t('jc_turn')}</small>
+        <button onClick={() => setConv({ kind: 'task', title: body.split('\n').find(Boolean)!.slice(0, 80), notes: body, current_date_: today })}>✅ {t('jc_task')}</button>
+        <button onClick={() => { store.save('paths', { kind: 'idea', stage: 'idea', title: body.split('\n').find(Boolean)!.slice(0, 80), notes: body, icon: '💡' }); toast(t('jc_saved_idea')) }}>💡 {t('jc_idea')}</button>
+        <button onClick={() => { store.save('items', { kind: 'note', rec: 'need', domain: 'hamasat', need: 'other', title: t('nd_other'), notes: body.slice(0, 200), current_date_: today }); toast(t('jc_saved_need')) }}>🫶 {t('jc_need')}</button>
+        {parseAmount(body) && <button onClick={() => setTx({ amount: parseAmount(body)!.value, currency: parseAmount(body)!.currency, note: body.slice(0, 120) })}>💳 {t('jc_money')}</button>}
+      </div>}
+      {template === 'capsule' && dreams.length > 0 && <Field label={t('jc_capsule_dream')}><select value={e?.unlock_dream_id || ''} onChange={ev => persist({ unlock_dream_id: ev.target.value || null })}><option value="">—</option>{dreams.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}</select></Field>}
       {people.length > 0 && template !== 'unsent' && <div className="row wrap mention-row"><small className="muted">{t('mention_hint')}</small>{people.slice(0, 12).map(p => <button key={p.id} className="chip" onClick={() => insert('@' + p.name)}>@{p.icon || ''}{p.name}</button>)}</div>}
       <div className="row wrap"><small className="muted">{t('tone_now')}</small>{[[1, '🌤️'], [0, '⛅'], [-1, '🌧️']].map(([v, ic]) => <button key={v} className={`chip ${e?.tone === v ? 'on' : ''}`} onClick={() => persist({ tone: e?.tone === v ? null : v })}>{ic} {t('tone_' + v)}</button>)}</div>
       {e && template !== 'unsent' && <Attachments ownerTable="journal_entries" ownerId={eid} />}
@@ -154,6 +168,8 @@ export function JournalEditor({ id, tpl, onClose }: { id: string | null; tpl?: T
         <Btn kind="primary" onClick={() => { clearTimeout(timer.current); persist(); onClose() }}>{t('done')}</Btn>
       </div>}
       {template === 'unsent' && <p className="muted small">{t('unsent_note')}</p>}
+      {conv && <ItemForm initial={conv} onClose={() => setConv(null)} />}
+      {tx && <TxForm initial={tx} onClose={() => setTx(null)} />}
     </div>
   </Modal>
 }

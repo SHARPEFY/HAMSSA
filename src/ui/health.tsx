@@ -1,3 +1,4 @@
+import { AltMedicine } from './herbs'
 import { WomensHealth } from './womens'
 import { Appointments, Directory, HEALTH_CATS, MedicalCards } from './care'
 import { useState } from 'react'
@@ -29,7 +30,7 @@ export function HealthQuick({ date }: { date: string }) {
   </Card>
 }
 
-const TABS = ['routine', 'cycle', 'appointments', 'team', 'card', 'meds', 'docs', 'symptoms', 'sport'] as const
+const TABS = ['routine', 'cycle', 'appointments', 'meds', 'alt', 'team', 'card', 'docs', 'symptoms', 'sport'] as const
 export function HealthScreen() {
   const { t, nav, go } = useApp()
   const tab = (nav.sub || 'routine') as typeof TABS[number]
@@ -44,6 +45,7 @@ export function HealthScreen() {
     {tab === 'symptoms' && <Symptoms />}
     {tab === 'sport' && <Sport />}
     {tab === 'cycle' && <WomensHealth />}
+    {tab === 'alt' && <AltMedicine />}
   </div>
 }
 

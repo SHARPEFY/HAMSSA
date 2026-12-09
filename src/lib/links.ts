@@ -12,7 +12,11 @@ export const WORLDS: { k: string; icon: string; parts: WorldPart[] }[] = [
     { k: 'kids', domain: 'kids', icon: '🧒' }, { k: 'parents', domain: 'family', sub: 'parents', icon: '👵' },
     { k: 'relatives', domain: 'family', sub: 'relatives', icon: '👨‍👩‍👧' }, { k: 'friends', domain: 'family', sub: 'friends', icon: '🫶' },
     { k: 'house', domain: 'home', icon: '🏠' }] },
-  { k: 'projects', icon: '🎯', parts: [{ k: 'projects', domain: 'work', sub: 'projects', icon: '🎯' }, { k: 'learning', domain: 'learning', icon: '🎓' }] },
+  { k: 'projects', icon: '🎯', parts: [
+    { k: 'projects', domain: 'work', sub: 'projects', icon: '🎯' }, { k: 'pt_faith', domain: 'work', sub: 'projects-faith', icon: '🕌' },
+    { k: 'pt_self', domain: 'work', sub: 'projects-self', icon: '💗' }, { k: 'pt_personal', domain: 'work', sub: 'projects-personal', icon: '👤' },
+    { k: 'learning', domain: 'learning', icon: '🎓' }, { k: 'pt_family', domain: 'work', sub: 'projects-family', icon: '👨‍👩‍👧' },
+    { k: 'pt_work', domain: 'work', sub: 'projects-work', icon: '💼' }] },
   { k: 'money', icon: '💰', parts: [{ k: 'money', domain: 'budget', icon: '💰' }] },
 ]
 /** Which world a screen belongs to (for the header, the bottom bar and the "back" path). */

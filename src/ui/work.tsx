@@ -4,17 +4,19 @@
 // · Grades (coefficients, "what do I need?") · Notes ([[links]] + backlinks) · Reading · Goals (OKR).
 import { useEffect, useState } from 'react'
 import { addDays, nowTimeIn, toMin, weekDays } from '../lib/dates'
-import { backlinks, daysLeft, examPlan, fitSession, goldenHours, isDue, krProgress, minutesToNextPrayer, neededFor, noteLinks, previews, review, studyStreak, timeByProject, weightedAverage, type Grade } from '../lib/learn'
+import { backlinks, daysLeft, examPlan, fitSession, goldenHours, isDue, minutesToNextPrayer, neededFor, noteLinks, previews, review, studyStreak, timeByProject, weightedAverage, type Grade } from '../lib/learn'
 import { timesForProfile } from '../lib/prayer'
 import type { Row } from '../lib/tables'
-import { AutoText, Btn, Card, Chips, Empty, Field, Modal, Ring, fmtDate, fmtMoney, useApp, useRows } from './core'
+import { AutoText, Btn, Card, Chips, Empty, Field, Modal, fmtDate, fmtMoney, useApp, useRows } from './core'
 import { useRecs, useSaveRec } from './records'
 import { DeleteRec } from './home2'
+import { PlanForm } from './worship'
+import { ItemForm, challengeProgress } from './items'
 import { HealthBadge, SpaceBar, SpaceHome, SpacesOverview, spaceOf, useProjectHealth, useSpace } from './spaces'
 import { WebButton } from './web'
 
 const STAGES = ['todo', 'doing', 'done'] as const
-const WORK_TABS = ['dash', 'projects', 'focus', 'notes', 'goals'] as const
+const WORK_TABS = ['dash', 'projects', 'focus', 'notes'] as const
 const LEARN_TABS = ['dash', 'study', 'focus', 'cards', 'grades', 'notes', 'reading'] as const
 
 /** Work and learning are two different worlds: work = organisations/spaces → projects → tasks; learning = what I learn, how and when. */
@@ -24,17 +26,17 @@ export function WorkStudyScreen({ domain }: { domain: 'work' | 'learning' }) {
   const work = domain === 'work'
   const showGrades = isAcademicStage(profile.learn_profile?.stage) || profile.learn_profile?.focus === 'academic' || tracks.some(x => x.ltype === 'academic')
   const tabs: readonly string[] = work ? WORK_TABS : LEARN_TABS.filter(k => k !== 'grades' || showGrades)
-  const tab = tabs.includes(nav.sub || '') ? nav.sub! : 'dash'
+  const typed = work && (nav.sub || '').startsWith('projects-') ? (nav.sub || '').slice(9) : null
+  const tab = typed ? 'projects' : tabs.includes(nav.sub || '') ? nav.sub! : 'dash'
   const px = work ? 'wk_' : 'ln_'
   return <div>
-    {work && <SpaceBar />}
-    <div className="ws-tabs">{tabs.map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k, id: undefined }, true)}>{t(px + k)}</button>)}</div>
+    {work && (!typed || typed === 'work') && <SpaceBar />}
+    {!(typed && typed !== 'work') && <div className="ws-tabs">{tabs.map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k, id: undefined }, true)}>{t(px + k)}</button>)}</div>}
     {work ? <>
       {tab === 'dash' && <Dashboard />}
       {tab === 'projects' && <Projects domain="work" />}
       {tab === 'focus' && <Focus domain="work" />}
       {tab === 'notes' && <Notes domain="work" />}
-      {tab === 'goals' && <Goals />}
     </> : <>
       {tab === 'dash' && <LearnDashboard />}
       {tab === 'study' && <Study />}
@@ -119,6 +121,37 @@ export const PTYPES: [string, string][] = [['personal', '👤'], ['self', '💗'
 const FAMILY_FOR = ['kids', 'parents', 'relatives', 'home', 'other'] as const
 export const ptypeOf = (p: Row) => p.ptype || 'work'
 const ptIcon = (k: string) => (PTYPES.find(x => x[0] === k) || PTYPES[3])[1]
+/** Quick starts per type: a project, optionally with its daily/weekly habit or challenge. */
+interface Tpl { k: string; type: string; icon: string; habit?: { freq: 'daily' | 'weekly'; interval: number; byweekday?: number[] }; days?: number; domain?: string; open?: 'wird' | 'hifz' | 'track' }
+export const TEMPLATES: Tpl[] = [
+  { k: 'khatma', type: 'faith', icon: '📗', open: 'wird' }, { k: 'hifz', type: 'faith', icon: '🧠', open: 'hifz' },
+  { k: 'fast_mt', type: 'faith', icon: '🌙', habit: { freq: 'weekly', interval: 1, byweekday: [1, 4] }, domain: 'worship' },
+  { k: 'qiyam', type: 'faith', icon: '🌃', habit: { freq: 'daily', interval: 1 }, days: 40, domain: 'worship' },
+  { k: 'sadaqa_fri', type: 'faith', icon: '💝', habit: { freq: 'weekly', interval: 1, byweekday: [5] }, domain: 'worship' },
+  { k: 'ilm', type: 'faith', icon: '🎓', open: 'track' }, { k: 'challenge40', type: 'faith', icon: '🎯', habit: { freq: 'daily', interval: 1 }, days: 40, domain: 'worship' },
+  { k: 'gratitude30', type: 'self', icon: '🤍', habit: { freq: 'daily', interval: 1 }, days: 30, domain: 'hamasat' },
+  { k: 'screen21', type: 'self', icon: '📵', habit: { freq: 'daily', interval: 1 }, days: 21, domain: 'hamasat' },
+  { k: 'calm21', type: 'self', icon: '🌬️', habit: { freq: 'daily', interval: 1 }, days: 21, domain: 'hamasat' },
+  { k: 'therapy', type: 'self', icon: '🧠' },
+  { k: 'sport', type: 'personal', icon: '🚶‍♀️', habit: { freq: 'weekly', interval: 1, byweekday: [0, 2, 4] }, days: 30, domain: 'health' },
+  { k: 'declutter', type: 'personal', icon: '🧹' }, { k: 'books', type: 'personal', icon: '📚' }, { k: 'skill', type: 'personal', icon: '🍳', open: 'track' },
+  { k: 'kids_project', type: 'family', icon: '👧' }, { k: 'parents_call', type: 'family', icon: '👵', habit: { freq: 'weekly', interval: 1, byweekday: [5] }, domain: 'family' },
+  { k: 'home_reno', type: 'family', icon: '🏡' }, { k: 'family_trip', type: 'family', icon: '✈️' },
+]
+function TypeHeader({ type, onCreate }: { type: string; onCreate: (tpl: string) => void }) {
+  const { t, go } = useApp()
+  const [plan, setPlan] = useState<'wird' | 'hifz' | null>(null)
+  const [track, setTrack] = useState(false)
+  const tpls = TEMPLATES.filter(x => x.type === type)
+  return <Card className="type-head" title={t('pt_' + type)} icon={ptIcon(type)}>
+    <p className="muted small">{t('pth_' + type)}</p>
+    {tpls.length > 0 && <><p className="small"><b>{t('tp_quick')}</b></p><div className="tpl-grid">{tpls.map(x => <button key={x.k} onClick={() => x.open === 'track' ? setTrack(true) : x.open ? setPlan(x.open) : onCreate(x.k)}>
+      <span>{x.icon}</span><small>{t('tp_' + x.k)}</small>{x.days ? <i>{t('ch_days', { n: x.days })}</i> : null}</button>)}</div></>}
+    {type === 'faith' && <p className="muted small">🕌 {t('pth_faith_link')} <button className="link" onClick={() => go({ domain: 'worship', sub: 'myprojects' })}>{t('wp_worship')} ›</button></p>}
+    {plan && <PlanForm track={plan} onClose={() => setPlan(null)} onSaved={id => { setPlan(null); go({ domain: 'worship', sub: 'quran', id: 'plan:' + id }) }} />}
+    {track && <TrackForm initial={{ id: '' as any, ltype: type === 'faith' ? 'religious' : 'skill', schedule: 'flexible', methods: [], level: 'beginner' }} onClose={() => setTrack(false)} onCreated={id => go({ domain: 'learning', sub: 'study', id })} />}
+  </Card>
+}
 const PORDER: [string, string][] = [['active', '🚀'], ['idea', '💡'], ['paused', '⏸️'], ['done', '✅']]
 function Projects({ domain }: { domain: string }) {
   const { t, nav, go, today, lang } = useApp()
@@ -127,7 +160,9 @@ function Projects({ domain }: { domain: string }) {
   const sessions = useRecs('session')
   const health = useProjectHealth()
   const [creating, setCreating] = useState<string | null>(null)
-  const [ptype, setPtype] = useState<string>('all')
+  const fixed = (nav.sub || '').startsWith('projects-') ? (nav.sub || '').slice(9) : null
+  const [ptype0, setPtype] = useState<string>('all')
+  const ptype = fixed || ptype0
   const [picker, setPicker] = useState<string | null>(null)
   const [trackForm, setTrackForm] = useState<any>(null)
   const tracks = useRecs('subject')
@@ -149,7 +184,8 @@ function Projects({ domain }: { domain: string }) {
     </button> }
   return <div>
     <Btn kind="primary" className="wide" onClick={() => startNew('active')}>＋ {t('ws_new_project_btn')}</Btn>
-    {!current && <div className="filter-row">{[['all', '✦'] as [string, string], ...PTYPES].map(([k, ic]) => <button key={k} className={`fchip ${ptype === k ? 'on' : ''}`} onClick={() => setPtype(k)}>{ic} {t(k === 'all' ? 'ps_all' : 'pt_' + k)} <b>{tcount(k)}</b></button>)}</div>}
+    {fixed && <TypeHeader type={fixed} onCreate={k => setCreating('active:' + fixed + ':' + k)} />}
+    {!current && !fixed && <div className="filter-row">{[['all', '✦'] as [string, string], ...PTYPES].map(([k, ic]) => <button key={k} className={`fchip ${ptype === k ? 'on' : ''}`} onClick={() => setPtype(k)}>{ic} {t(k === 'all' ? 'ps_all' : 'pt_' + k)} <b>{tcount(k)}</b></button>)}</div>}
     {!inScope.length && <Empty>{t('ws_no_projects_hint')}</Empty>}
     {PORDER.map(([st, ic]) => { const ps = inScope.filter(p => (p.status || 'active') === st)
       if (!ps.length && st !== 'idea') return null
@@ -159,7 +195,7 @@ function Projects({ domain }: { domain: string }) {
     <p className="muted small">{t('wk_status_hint')}</p>
     {picker && <Modal title={t('pt_pick')} onClose={() => setPicker(null)}><div className="type-pick">{PTYPES.map(([k, ic]) => <button key={k} className="life-tile" onClick={() => { const st = picker; setPicker(null); k === 'learning' ? setTrackForm({ ltype: 'skill', schedule: 'flexible', methods: [], level: 'beginner', start: today }) : setCreating(st + ':' + k) }}>
       <span className="lt-ic">{ic}</span><b>{t('pt_' + k)}</b><small>{t('pt_' + k + '_hint')}</small></button>)}</div></Modal>}
-    {creating && <Modal title={'＋ ' + t(creating.startsWith('idea') ? 'wk_add_idea' : 'ws_new_project_btn')} onClose={() => setCreating(null)}><ProjectForm p={{ domain, status: creating.split(':')[0], ptype: creating.split(':')[1], id: '' as any, icon: creating.split(':')[1] === 'work' ? current?.icon || '💼' : ptIcon(creating.split(':')[1]), space_id: creating.split(':')[1] === 'work' ? current?.id || null : null, start: today, phases: [] }} onClose={() => setCreating(null)} onCreated={id => { setCreating(null); go({ id }) }} /></Modal>}
+    {creating && <Modal title={'＋ ' + t(creating.startsWith('idea') ? 'wk_add_idea' : 'ws_new_project_btn')} onClose={() => setCreating(null)}><ProjectForm template={creating.split(':')[2]} p={{ domain, status: creating.split(':')[0], ptype: creating.split(':')[1], id: '' as any, icon: creating.split(':')[1] === 'work' ? current?.icon || '💼' : ptIcon(creating.split(':')[1]), space_id: creating.split(':')[1] === 'work' ? current?.id || null : null, start: today, phases: [] }} onClose={() => setCreating(null)} onCreated={id => { setCreating(null); go({ id }) }} /></Modal>}
     {trackForm && <TrackForm initial={trackForm} onClose={() => setTrackForm(null)} onCreated={id => go({ domain: 'learning', sub: 'study', id })} />}
   </div>
 }
@@ -171,6 +207,9 @@ function ProjectView({ p }: { p: Row }) {
   const save = useSaveRec()
   const health = useProjectHealth()(p)
   const tasks = useRows('items', i => i.parent_id === p.id && i.kind === 'task', [p.id])
+  const habits = useRows('items', i => i.parent_id === p.id && !!i.recurrence && i.kind !== 'task', [p.id])
+  const hevents = useRows('item_events')
+  const [habitForm, setHabitForm] = useState<any>(null)
   const sessions = useRecs('session', s => s.parent_id === p.id, [p.id])
   const phases: string[] = p.phases || []
   const [phase, setPhase] = useState<string>('all')
@@ -212,6 +251,11 @@ function ProjectView({ p }: { p: Row }) {
     {!space && spaces.length > 0 && <p className="warn-box small">⚠ {t('sp_orphan_project')}</p>}
     {health.h === 'at_risk' && <p className="warn-box small">🟠 {t('hl_at_risk_explain', { a: Math.round(health.progress * 100), b: Math.round((health.expected || 0) * 100) })}</p>}
     {health.h === 'no_plan' && <p className="warn-box small">⚪ {t('hl_no_plan_explain')}</p>}
+    <Card title={t('ph_habits')} icon="🔁" action={<Btn kind="ghost" onClick={() => setHabitForm({ kind: 'habit', domain: ptypeOf(p) === 'faith' ? 'worship' : ptypeOf(p) === 'self' ? 'hamasat' : ptypeOf(p) === 'family' ? 'family' : ptypeOf(p) === 'work' ? 'work' : 'health', title: p.title, icon: p.icon, parent_id: p.id, recurrence: { freq: 'daily', interval: 1 }, challenge_days: 40, current_date_: today })}>＋</Btn>}>
+      {habits.length ? <ul className="simple">{habits.map(h => { const c = challengeProgress(h, hevents); return <li key={h.id} onClick={() => setHabitForm(h)}>🔁 {h.title}
+        {h.challenge_days ? <><small className="muted"> · {Math.min(c.done, c.total)}/{c.total} {c.complete ? '🏆' : ''}</small><span className="bal-track"><i style={{ width: `${Math.min(100, Math.round((c.done / c.total) * 100))}%` }} /></span></> : null}</li> })}</ul>
+        : <p className="muted small">{t('ph_habits_hint')}</p>}
+    </Card>
     <Card title={t('ws_next_action')} icon="➡️"><AutoText rows={1} value={p.next_action || ''} placeholder={t('ws_next_action_ph')} onSave={v => save('project', { ...p, next_action: v })} /></Card>
     <div className="filter-row">
       <button className={`fchip ${phase === 'all' ? 'on' : ''}`} onClick={() => setPhase('all')}>{t('ph_all')} <b>{tasks.length}</b></button>
@@ -235,6 +279,7 @@ function ProjectView({ p }: { p: Row }) {
       <Card title={t('notes')} icon="📝"><AutoText rows={5} value={p.notes || ''} placeholder={t('notes_ideas')} onSave={v => save('project', { ...p, notes: v })} /></Card>
     </div>
     {taskForm && <TaskForm p={p} space={space} initial={taskForm} onClose={() => setTaskForm(null)} />}
+    {habitForm && <ItemForm initial={habitForm} onClose={() => setHabitForm(null)} />}
     {phaseForm && <PhaseForm p={p} onClose={() => setPhaseForm(false)} />}
     {edit && <Modal title={'✎ ' + p.title} onClose={() => setEdit(false)}><ProjectForm p={p} onClose={() => setEdit(false)} /></Modal>}
   </div>
@@ -284,11 +329,12 @@ function PhaseForm({ p, onClose }: { p: Row; onClose: () => void }) {
     <div className="row end"><Btn onClick={onClose}>{t('done')}</Btn><Btn kind="primary" disabled={!n.trim()} onClick={add}>＋ {t('add')}</Btn></div>
   </div></Modal>
 }
-function ProjectForm({ p, onClose, onCreated }: { p: Row; onClose: () => void; onCreated?: (id: string) => void }) {
-  const { t, go, store, toast } = useApp()
+export function ProjectForm({ p, onClose, onCreated, template }: { p: Row; onClose: () => void; onCreated?: (id: string) => void; template?: string }) {
+  const { t, go, store, toast, today } = useApp()
+  const tpl = template ? TEMPLATES.find(x => x.k === template) : undefined
   const { spaces } = useSpace()
   const save = useSaveRec()
-  const [f, setF] = useState<any>(p)
+  const [f, setF] = useState<any>(tpl ? { ...p, title: t('tp_' + tpl.k), icon: tpl.icon } : p)
   const isNew = !p.id
   const people = useRows('people')
   const pt = f.ptype || 'work'
@@ -298,6 +344,7 @@ function ProjectForm({ p, onClose, onCreated }: { p: Row; onClose: () => void; o
     const id = f.id || crypto.randomUUID()
     const space = spaces.find(s => s.id === f.space_id)
     save('project', { ...f, id, title: f.title.trim(), rate: f.rate ?? space?.rate ?? null })
+    if (isNew && tpl?.habit) store.save('items', { kind: 'habit', domain: tpl.domain, title: f.title.trim(), icon: f.icon, parent_id: id, recurrence: tpl.habit, challenge_days: tpl.days || null, current_date_: f.start || today, original_date: f.start || today, priority: 'important', flexible: true })
     if (!isNew && f.space_id !== p.space_id) for (const x of store.all('items').filter((i: Row) => i.parent_id === p.id)) store.save('items', { ...x, space_id: f.space_id || null })
     toast(isNew ? t('ws_project_created') : t('saved'))
     if (isNew) onCreated?.(id); else onClose()
@@ -442,7 +489,7 @@ function Study() {
 }
 
 /** Add/edit what I'm learning: what, which kind, how, when (fixed slots → agenda, or flexible hours/week), level, goal. */
-function TrackForm({ initial, onClose, onCreated }: { initial: Row; onClose: () => void; onCreated?: (id: string) => void }) {
+export function TrackForm({ initial, onClose, onCreated }: { initial: Row; onClose: () => void; onCreated?: (id: string) => void }) {
   const { t, store, today, toast, go } = useApp()
   const save = useSaveRec()
   const [f, setF] = useState<any>({ methods: [], days: [], ...initial })
@@ -685,31 +732,3 @@ function Reading() {
 }
 
 // ───────────── goals (OKR) ─────────────
-function Goals() {
-  const { t, today, lang } = useApp()
-  const { current } = useSpace()
-  const goals = useRecs('goal', g => !current || g.space_id === current.id, [current?.id])
-  const save = useSaveRec()
-  const [n, setN] = useState('')
-  return <div>
-    <div className="row"><input value={n} onChange={e => setN(e.target.value)} placeholder={t('gl_ph')} /><Btn kind="primary" onClick={() => { if (n.trim()) { save('goal', { domain: 'work', title: n.trim(), deadline: addDays(today, 90), krs: [], space_id: current?.id || null }); setN('') } }}>＋</Btn></div>
-    <p className="muted small">{t('gl_hint')}</p>
-    {goals.length ? <div className="entries">{goals.map(g => { const krs: Row[] = g.krs || []; const prog = krs.length ? krs.reduce((a, k) => a + krProgress(k), 0) / krs.length : 0
-      return <Card key={g.id} title={<>🎯 {g.title}</>} action={<Ring value={prog} label={Math.round(prog * 100) + '%'} />}>
-        <p className="muted small">⏳ <input type="date" value={g.deadline || ''} onChange={e => save('goal', { ...g, deadline: e.target.value })} /> {g.deadline ? `(${t('in_days', { n: daysLeft(g.deadline, today) })})` : ''}</p>
-        <ul className="krs">{krs.map((k, i) => <li key={i}><span>{k.t}</span>
-          <div className="row"><div className="bal-track"><i style={{ width: `${Math.round(krProgress(k) * 100)}%` }} /></div>
-            <input type="number" className="num mini" value={k.current ?? k.start ?? 0} onChange={e => save('goal', { ...g, krs: krs.map((x, j) => j === i ? { ...x, current: Number(e.target.value) } : x) })} /><small>/ {k.target} {k.unit || ''}</small>
-            <button className="link" onClick={() => save('goal', { ...g, krs: krs.filter((_, j) => j !== i) })}>✕</button></div></li>)}</ul>
-        <KrAdd onAdd={kr => save('goal', { ...g, krs: [...krs, kr] })} />
-        <DeleteRec id={g.id} onDone={() => {}} />
-      </Card> })}</div> : <Empty>{t('gl_empty')}</Empty>}
-    <p className="muted small">{fmtDate(today, lang, { month: 'long', year: 'numeric' })}</p>
-  </div>
-}
-function KrAdd({ onAdd }: { onAdd: (k: any) => void }) {
-  const { t } = useApp()
-  const [k, setK] = useState({ t: '', start: 0, target: 10, unit: '' })
-  return <div className="row wrap"><input value={k.t} onChange={e => setK({ ...k, t: e.target.value })} placeholder={t('gl_kr_ph')} /><input type="number" className="num" value={k.start} onChange={e => setK({ ...k, start: Number(e.target.value) })} title={t('gl_start')} /><span>→</span><input type="number" className="num" value={k.target} onChange={e => setK({ ...k, target: Number(e.target.value) })} title={t('gl_target')} /><input className="num" value={k.unit} onChange={e => setK({ ...k, unit: e.target.value })} placeholder={t('gl_unit')} />
-    <Btn onClick={() => { if (k.t.trim()) { onAdd({ ...k, current: k.start }); setK({ t: '', start: 0, target: 10, unit: '' }) } }}>＋</Btn></div>
-}

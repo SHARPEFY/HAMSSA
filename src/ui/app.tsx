@@ -1,10 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 const FamilyScreen = lazy(() => import('./family').then(m => ({ default: m.FamilyScreen })))
-const PathsScreen = lazy(() => import('./paths').then(m => ({ default: m.PathsScreen })))
 const GenericDomain = lazy(() => import('./paths').then(m => ({ default: m.GenericDomain })))
 const YearView = lazy(() => import('./balance').then(m => ({ default: m.YearView })))
 const LifeHub = lazy(() => import('./life').then(m => ({ default: m.LifeHub })))
 const LifeLog = lazy(() => import('./lifelog').then(m => ({ default: m.LifeLog })))
+const HeartScreen = lazy(() => import('./heart').then(m => ({ default: m.HeartScreen })))
+const DreamsScreen = lazy(() => import('./dreams').then(m => ({ default: m.DreamsScreen })))
 const TagScreen = lazy(() => import('./web').then(m => ({ default: m.TagScreen })))
 const WorldScreen = lazy(() => import('./life').then(m => ({ default: m.WorldScreen })))
 const WorkStudyScreen = lazy(() => import('./work').then(m => ({ default: m.WorkStudyScreen })))
@@ -35,7 +36,6 @@ import { AppCtx, Btn, Field, keyId, makeT, useStoreVersion, type Ctx, type Nav }
 import type { Lang } from './i18n'
 import { DayView, MonthView, WeekView } from './periods'
 import { WorshipScreen } from './worship'
-import { HamasatScreen } from './hamasat'
 import { HealthScreen } from './health'
 import { HomeScreen } from './home'
 import { BudgetScreen } from './budget'
@@ -306,12 +306,12 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
 function DomainRouter({ domain }: { domain: string }) {
   switch (domain) {
     case 'worship': return <WorshipScreen />
-    case 'hamasat': return <HamasatScreen />
+    case 'hamasat': return <HeartScreen />
     case 'health': return <HealthScreen />
     case 'home': return <HomeScreen />
     case 'family': return <FamilyScreen />
     case 'budget': return <BudgetScreen />
-    case 'paths': return <PathsScreen />
+    case 'paths': return <DreamsScreen />
     case 'work': case 'learning': return <WorkStudyScreen domain={domain} />
     case 'kids': return <KidsScreen />
     case 'me': case 'bayti': case 'projects': return <WorldScreen world={domain} />

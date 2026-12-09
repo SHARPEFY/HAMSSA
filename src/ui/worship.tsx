@@ -70,7 +70,7 @@ export function PrayerStrip({ date }: { date: string }) {
 }
 
 // ───────────── Worship screen ─────────────
-const TABS = ['prayers', 'qibla', 'fasting', 'ramadan', 'quran', 'misbaha', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings'] as const
+const TABS = ['prayers', 'qibla', 'fasting', 'ramadan', 'quran', 'misbaha', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings', 'myprojects'] as const
 type Tab = typeof TABS[number]
 /** 5 sections instead of 12 tabs; sub-links (#/…/worship/<tab>) keep working. */
 export const WORSHIP_GROUPS: { k: string; icon: string; tabs: Tab[] }[] = [
@@ -78,6 +78,7 @@ export const WORSHIP_GROUPS: { k: string; icon: string; tabs: Tab[] }[] = [
   { k: 'quran', icon: '📗', tabs: ['quran', 'tajweed'] },
   { k: 'dhikr', icon: '📿', tabs: ['misbaha', 'adhkar', 'duas'] },
   { k: 'fast', icon: '🌙', tabs: ['fasting', 'ramadan'] },
+  { k: 'mine', icon: '🎯', tabs: ['myprojects'] },
   { k: 'more', icon: '✦', tabs: ['sadaqat', 'lessons', 'settings'] },
 ]
 export function WorshipScreen() {
@@ -101,6 +102,7 @@ export function WorshipScreen() {
     {tab === 'lessons' && <LessonsTab />}
     {tab === 'tajweed' && <TajweedTab />}
     {tab === 'settings' && <WorshipSettings />}
+    {tab === 'myprojects' && <FaithProjects />}
   </div>
 }
 
@@ -745,4 +747,21 @@ function CircleLine({ plan }: { plan: Row }) {
   if (!h) return <small>…</small>
   const total = h.day.near.length + h.day.far.length, done = [...h.doneToday].length
   return <small className="muted">{h.s.tv.remaining > 0 ? t('hz_new_left') + ' · ' : '🆕✓ · '}{t('hz_rev_progress', { d: Math.min(done, total), n: total })}</small>
+}
+
+/** Everything religious she is building, wherever it lives: faith projects, Quran plans, religious learning, challenges. */
+function FaithProjects() {
+  const { t, go } = useApp()
+  const projects = useRows('items', r => r.kind === 'note' && r.rec === 'project' && r.ptype === 'faith' && !r.deleted_at)
+  const plans = useRows('quran_plans', p => p.status !== 'archived')
+  const tracks = useRows('items', r => r.kind === 'note' && r.rec === 'subject' && r.ltype === 'religious' && r.status !== 'done')
+  const habits = useRows('items', r => r.domain === 'worship' && !!r.recurrence && r.kind !== 'note' && !r.deleted_at)
+  return <div className="grid2">
+    <Card title={t('fp_title')} icon="🎯" action={<Btn kind="ghost" onClick={() => go({ domain: 'work', sub: 'projects-faith', id: undefined })}>＋</Btn>}>
+      {projects.length ? <ul className="simple">{projects.map(p => <li key={p.id} onClick={() => go({ domain: 'work', sub: 'projects-faith', id: p.id })}>{p.icon || '🕌'} {p.title} <small className="muted">{t('ps_' + (p.status || 'active'))}</small></li>)}</ul> : <p className="muted small">{t('fp_empty')}</p>}
+    </Card>
+    <Card title={t('fp_quran')} icon="📗">{plans.length ? <ul className="simple">{plans.map(p => <li key={p.id} onClick={() => go({ sub: 'quran', id: 'plan:' + p.id })}>{p.title} <small className="muted">{t('tr_' + p.track)}</small></li>)}</ul> : <p className="muted small">{t('add_quran_plan_hint')}</p>}</Card>
+    <Card title={t('fp_learning')} icon="🎓">{tracks.length ? <ul className="simple">{tracks.map(x => <li key={x.id} onClick={() => go({ domain: 'learning', sub: 'study', id: x.id })}>{x.icon || '📿'} {x.title}</li>)}</ul> : <p className="muted small">{t('fp_learning_empty')}</p>}</Card>
+    <Card title={t('fp_habits')} icon="🔁">{habits.length ? <ul className="simple">{habits.map(h => <li key={h.id}>🔁 {h.title}{h.challenge_days ? <small className="muted"> · 🎯 {t('ch_days', { n: h.challenge_days })}</small> : null}</li>)}</ul> : <p className="muted small">{t('fp_habits_empty')}</p>}</Card>
+  </div>
 }

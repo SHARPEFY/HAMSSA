@@ -198,6 +198,7 @@ export function DayView() {
     {profile.minimal_mode && d === today && !full ? <div className="grid2">
       <Card title={t('ps_minimal')} icon="🕯️" className="minimal-card"><p className="small">{t('ps_minimal_msg')}</p>
         <div className="row wrap"><Btn onClick={() => setFull(true)}>☀️ {t('ps_full_day')}</Btn><Btn kind="ghost" onClick={() => go({ view: 'log' })}>📜 {t('lt2_log')}</Btn></div></Card>
+      <RestoreMini />
       <PrayerStrip date={d} />
       <TopThree occ={untimed} day={d} limit={1} />
       <QuranTodayCard date={d} />
@@ -235,5 +236,14 @@ function TopThree({ occ, day, limit = 3 }: { occ: Occurrence[]; day: string; lim
       <button className={`link pin ${o.item.pin_date === day ? 'on' : ''}`} title={t('pin')} onClick={() => store.save('items', { id: o.item.id, pin_date: o.item.pin_date === day ? null : day })}>📌</button></div>)}</ul>
       : <p className="muted small">{t('top_three_empty')}</p>}
     <p className="muted small">{t('top_three_hint')}</p>
+  </Card>
+}
+
+function RestoreMini() {
+  const { t, go } = useApp()
+  const { profile } = useApp()
+  const list: { icon: string; t: string }[] = profile.restore_list || []
+  return <Card title={t('rs_title')} icon="🌱" action={<Btn kind="ghost" onClick={() => go({ domain: 'hamasat', sub: 'restore' })}>›</Btn>}>
+    {list.length ? <div className="row wrap">{list.map((x, i) => <small key={i} className="tag">{x.icon} {x.t}</small>)}</div> : <p className="muted small">{t('rs_intro')}</p>}
   </Card>
 }

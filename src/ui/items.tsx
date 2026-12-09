@@ -67,6 +67,7 @@ export function ItemForm({ initial, onClose, onSaved }: { initial: Partial<Row>;
         {rec?.freq === 'weekly' && <Chips multi options={['6', '0', '1', '2', '3', '4', '5'] as const} value={(rec.byweekday || []).map(String) as any}
           onChange={(v: string[]) => set('recurrence', { ...rec, byweekday: v.map(Number) })} render={o => t('wd_' + o)} />}
         {rec && <Field label={t('until')}><input type="date" value={rec.until || ''} onChange={e => set('recurrence', { ...rec, until: e.target.value || null })} /></Field>}
+        {rec && <Field label={t('ch_label')}><div className="chips">{[0, 7, 21, 30, 40, 100].map(n => <button key={n} type="button" className={`chip ${Number(f.challenge_days || 0) === n ? 'on' : ''}`} onClick={() => set('challenge_days', n || null)}>{n ? t('ch_days', { n }) : t('ch_none')}</button>)}</div></Field>}
         <div className="row">
           <Field label={t('person')}><select value={f.person_id || ''} onChange={e => set('person_id', e.target.value || null)}>
             <option value="">—</option>{people.map(p => <option key={p.id} value={p.id}>{p.icon} {p.name}</option>)}</select></Field>
@@ -108,6 +109,7 @@ export function OccRow({ o, day }: { o: Occurrence; day: string }) {
           {person && <small className="tag">{person.icon} {person.name}</small>}
           {o.carried && <small className="tag warn">{t('carried_days', { n: o.overdueDays })}</small>}
           {(it.postpone_count || 0) > 0 && <small className="tag">⏭×{it.postpone_count}</small>}
+          {it.challenge_days > 0 && <ChallengeTag it={it} />}
           {pend && <small className="tag pend" title={t('pending_sync')}>⏳</small>}
         </span>
       </div>
@@ -180,4 +182,15 @@ function AnchorPicker({ f, set }: { f: Row; set: (k: string, v: any) => void }) 
       <p className="muted small">{preview ? t('anchor_preview', { time: preview }) : t('anchor_need_location')}</p>
     </>}
   </div>
+}
+
+/** "Day 12/40" for a habit set as a challenge. */
+export function challengeProgress(it: Row, events: Row[]) {
+  const days = new Set(events.filter(e => !e.deleted_at && e.item_id === it.id && e.event === 'done').map(e => e.occurrence_date || e.at_date))
+  return { done: days.size, total: Number(it.challenge_days || 0), complete: days.size >= Number(it.challenge_days || 0) }
+}
+function ChallengeTag({ it }: { it: Row }) {
+  const events = useRows('item_events', e => e.item_id === it.id, [it.id])
+  const c = challengeProgress(it, events)
+  return <small className={`tag ${c.complete ? 'ok' : ''}`}>{c.complete ? '🏆' : '🎯'} {Math.min(c.done, c.total)}/{c.total}</small>
 }

@@ -59,7 +59,8 @@ function useLinkInput(): LinkInput & { prayersDone: number; activeProjects: numb
 function usePulse() {
   const { t } = useApp()
   const x = useLinkInput()
-  const paths = useRows('paths', p => !['achieved', 'closed'].includes(p.status))
+  const paths = useRows('paths', p => !['done', 'dropped'].includes(p.stage) && !['achieved', 'closed'].includes(p.status))
+  const projs = useRows('items', r => r.kind === 'note' && r.rec === 'project' && (r.status || 'active') === 'active')
   const overdueIn = (g: string) => x.groups[g].filter(p => x.overdueContacts.includes(p.name)).length
   const pulse = (part: WorldPart): string => {
     switch (part.k) {
@@ -70,6 +71,7 @@ function usePulse() {
       case 'parents': case 'relatives': case 'friends': { const o = overdueIn(part.k); return o ? t('pl_waiting', { n: o }) : x.groups[part.k].length ? t('pl_people', { n: x.groups[part.k].length }) : '' }
       case 'house': return x.lowStock ? t('pl_low', { n: x.lowStock }) : ''
       case 'projects': return x.activeProjects ? t('pl_projects', { n: x.activeProjects }) : ''
+      case 'pt_faith': case 'pt_self': case 'pt_personal': case 'pt_family': case 'pt_work': { const n = projs.filter(p => (p.ptype || 'work') === part.k.slice(3)).length; return n ? t('pl_projects', { n }) : '' }
       case 'learning': return x.learnToday.length ? '📚 ' + x.learnToday[0].title : x.tracks ? t('pl_tracks', { n: x.tracks }) : ''
       case 'money': return x.billsSoon.length ? t('pl_bills', { n: x.billsSoon.length }) : ''
       default: return ''
