@@ -14,6 +14,7 @@ import { MemoriesCard } from './journal'
 import { WeekBalance, useCapacity } from './balance'
 import { balance } from '../lib/capacity'
 import { RamadanDayCard } from './ramadan'
+import { GoalsTodayCard } from './goalmeans'
 import { timesForProfile, type PrayerTimes } from '../lib/prayer'
 import { WINDOWS, windowOf, windowStart } from '../lib/anchors'
 import type { Occurrence } from '../lib/agenda'
@@ -206,6 +207,7 @@ export function DayView() {
     </div> : <div className="grid2">
       {resume && <Card icon="🌱" title={t('return_thread')}><p>{t('return_hint')}</p><ul className="occs"><OccRow o={resume} day={d} /></ul></Card>}
       {d === today && <ChallengeDone />}
+      <GoalsTodayCard date={d} />
       {enabledDomains(profile).includes('worship') && <RamadanDayCard date={d} />}
       {dayCardOrder(profile).map(k => <Fragment key={k}>{dayCard(k)}</Fragment>)}
     </div>}

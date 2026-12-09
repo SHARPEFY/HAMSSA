@@ -10,6 +10,7 @@ import { useRecs, useSaveRec } from './records'
 import { SmartField, TagText } from './web'
 import { Attachments } from './attachments'
 import { PauseCard } from './pauses'
+import { GoalMeans } from './goalmeans'
 
 export const STAGES = ['idea', 'dream', 'goal', 'plan', 'doing', 'done'] as const
 export const STAGE_ICON: Record<string, string> = { idea: '💡', dream: '🌟', goal: '🎯', plan: '🗺️', doing: '🚀', done: '🏆', paused: '⏸️', dropped: '🍂' }
@@ -176,13 +177,17 @@ function DreamPage({ id }: { id: string }) {
         {st !== 'done' && <button className="link small" onClick={() => save({ stage: 'dropped' })}>🍂 {t('dr_st_dropped')}</button>}
         <button className="link small" onClick={() => { if (confirm(t('confirm_delete'))) { store.remove('paths', id); go({ id: undefined }) } }}>🗑️ {t('delete')}</button></div>
     </Card>
-    {L.count > 0 && <Card title={t('dr_linked')} icon="🕸️"><ul className="simple">
+    {['goal', 'plan', 'doing', 'paused'].includes(st) ? <GoalMeans p={p} onAdd={() => setMake('pick')} linked={L.count > 0 ? <ul className="simple">
       {L.projects.map(x => <li key={x.id} onClick={() => go({ domain: 'work', sub: 'projects', id: x.id })}>📁 {x.title}</li>)}
       {L.tracks.map(x => <li key={x.id} onClick={() => go({ domain: 'learning', sub: 'study', id: x.id })}>🎓 {x.title}</li>)}
-      {L.plans.map(x => <li key={x.id} onClick={() => go({ domain: 'worship', sub: 'quran', id: 'plan:' + x.id })}>📗 {x.title}</li>)}
       {L.items.map(x => { const c = x.challenge_days ? challengeProgress(x, L.events) : null; return <li key={x.id}>{x.recurrence ? (x.challenge_days ? '🔥' : '🔁') : '✅'} {x.title}{c && <small className="muted"> · {Math.min(c.done, c.total)}/{c.total}</small>}</li> })}
       {L.savings.map(x => <li key={x.id}>💰 {x.title}: <input type="number" className="num mini" value={x.saved || 0} onChange={e => saveRec('saving', { ...x, saved: Number(e.target.value) })} /> / {x.target_amount} {x.currency}
         <span className="bal-track"><i style={{ width: `${Math.min(100, Math.round((Number(x.saved || 0) / Number(x.target_amount || 1)) * 100))}%` }} /></span></li>)}
+    </ul> : null} /> : L.count > 0 && <Card title={t('dr_linked')} icon="🕸️"><ul className="simple">
+      {L.projects.map(x => <li key={x.id} onClick={() => go({ domain: 'work', sub: 'projects', id: x.id })}>📁 {x.title}</li>)}
+      {L.tracks.map(x => <li key={x.id} onClick={() => go({ domain: 'learning', sub: 'study', id: x.id })}>🎓 {x.title}</li>)}
+      {L.plans.map(x => <li key={x.id} onClick={() => go({ domain: 'worship', sub: 'quran', id: 'plan:' + x.id })}>📗 {x.title}</li>)}
+      {L.items.map(x => <li key={x.id}>{x.recurrence ? '🔁' : '✅'} {x.title}</li>)}
     </ul></Card>}
     {st === 'done' && <Card title={t('dr_proof')} icon="📜"><p className="muted small">{t('dr_proof_hint')}</p><Attachments ownerTable="paths" ownerId={id} />
       <Field label={t('dr_lesson')}><textarea rows={2} defaultValue={p.lesson || ''} onBlur={e => save({ lesson: e.target.value })} placeholder={t('dr_lesson_ph')} /></Field></Card>}

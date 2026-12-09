@@ -719,3 +719,4 @@ table.zk tr.tot td{font-weight:700}
 .today-steps { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .today-steps .steps { display: flex; flex-wrap: wrap; gap: 6px; }
 .growth { direction: ltr; }
+.gm-sec { border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }

@@ -401,33 +401,23 @@ function QuranDetail() {
 }
 /** «اليوم»: what is due today — new memorization, review by mastery, wird — and the family circle. */
 function QuranTab() {
-  const { t, lang, nav, go } = useApp()
-  const ar = lang === 'ar'
-  const plans = useRows('quran_plans', p=>p.status==='active' && !p.owner_id)
-  const hifz = plans.filter(p=>p.track==='hifz')
+  const { t, nav, go } = useApp()
+  const plans = useRows('quran_plans', p => p.status === 'active' && !p.owner_id)
+  const hifz = plans.filter(p => p.track === 'hifz')
   const positions = useRows('quran_positions')
-  const [adding,setAdding] = useState<Track|null>(null)
-  const [challenge,setChallenge] = useState(false)
-  const challenges = useRows('items',r=>r.quran_challenge && r.challenge_days>0)
+  const challenges = useRows('items', r => r.quran_challenge && r.challenge_days > 0 && !r.deleted_at)
   useQuranGoals()
+  // «اليوم» shows only what is due today; plans and challenges are created in «خططي».
   return <div className="grid2">
-    {TRACKS.map(track=><Card key={track} title={t('tr_'+track)} icon={{wird:'📗',hifz:'🧠',review:'🔄',tadabbur:'💭'}[track]}>
-      {plans.filter(p=>p.track===track).map(p=>{const pos=positions.find(x=>x.scope_key==='plan:'+p.id && x.riwaya===p.riwaya);return <div key={p.id}><MiniPlan plan={p} date={nav.date}/>{pos && <Btn onClick={()=>go({id:'plan:'+p.id})}>🔖 {t('continue')} · {t('page')} {pos.page} · {t('ayah')} {pos.ayah}</Btn>}</div>})}
-      <div className="row wrap"><Btn onClick={()=>setAdding(track)}>＋ {t('add_plan')} · {t('tr_'+track)}</Btn>
-      {track==='hifz' && <Btn onClick={()=>go({sub:'qlog',id:'manual-hifz'})}>✍️ {ar?'تسجيل حفظ يدوي':'Saisir une mémorisation'}</Btn>}</div>
-      {track==='hifz' && <p className="small muted">{ar?'للمتابعة من المصحف، افتحي خطة الحفظ وحدّدي آخر آية حفظتِها.':'Dans ton plan, touche le dernier verset mémorisé et confirme ta progression.'}</p>}
+    {!plans.length && <Card title={t('quran_today')} icon="📗"><p className="muted small">{t('qt_no_plan')}</p><Btn kind="primary" onClick={() => go({ sub: 'qplans', id: undefined })}>{t('w_qplans')} ›</Btn></Card>}
+    {TRACKS.filter(track => plans.some(p => p.track === track)).map(track => <Card key={track} title={t('tr_' + track)} icon={TRACK_ICON[track]}>
+      {plans.filter(p => p.track === track).map(p => { const pos = positions.find(x => x.scope_key === 'plan:' + p.id && x.riwaya === p.riwaya); return <div key={p.id}><MiniPlan plan={p} date={nav.date} />{pos && <Btn onClick={() => go({ id: 'plan:' + p.id })}>🔖 {t('continue')} · {t('page')} {pos.page} · {t('ayah')} {pos.ayah}</Btn>}</div> })}
     </Card>)}
-    {adding && <PlanForm track={adding} onClose={()=>setAdding(null)} />}
-    <Card title={ar?'مساري مع القرآن':'Mon parcours avec le Coran'} icon="🌱">
-      <div className="row wrap"><Btn onClick={()=>go({domain:'paths',sub:undefined,id:undefined})}>{ar?'أحلامي وأهدافي':'Mes rêves et objectifs'}</Btn>
-      <Btn onClick={()=>setChallenge(true)}>＋ {ar?'تحدٍّ قرآني':'Défi coranique'}</Btn></div>
-      {challenges.map(c=><p key={c.id}>{c.title} · {t('ch_days',{n:c.challenge_days})}</p>)}
-    </Card>
-    {challenge && <ItemForm initial={{domain:'worship',kind:'habit',title:ar?'موعدي مع القرآن':'Mon rendez-vous avec le Coran',quran_challenge:true,current_date_:nav.date,recurrence:{freq:'daily'},challenge_days:7}} onClose={()=>setChallenge(false)}/>}
     <LayerSteps />
     {hifz.map(p => <HifzReview key={p.id} plan={p} compact />)}
+    {challenges.length > 0 && <Card title={t('qt_challenges')} icon="🔥">{challenges.map(c => <p key={c.id} className="small">{c.title} · {t('ch_days', { n: c.challenge_days })}</p>)}</Card>}
     <FamilyCircle />
-    <Card title={t('ql_add')} icon="📜" onClick={() => go({ sub: 'qlog' })}><p className="muted small">{t('qt_log_hint')}</p></Card>
+    <Card title={t('ql_add')} icon="📜" onClick={() => go({ sub: 'qlog', id: 'manual-hifz' })}><p className="muted small">{t('qt_log_hint')}</p></Card>
     <Card title={t('free_reading')} icon="📖">
       <div className="row"><Btn onClick={() => go({ id: 'read:hafs' })}>{t('riwaya_hafs')}</Btn><Btn onClick={() => go({ id: 'read:warsh' })}>{t('riwaya_warsh')}</Btn></div>
     </Card>
@@ -448,11 +438,11 @@ function QuranPlansTab() {
   const plans = useRows('quran_plans', p => p.status !== 'archived' && !p.deleted_at)
   const archived = useRows('quran_plans', p => p.status === 'archived' && !p.deleted_at)
   const people = useRows('people')
-  const [showArch, setShowArch] = useState(false)
+  const [showArch, setShowArch] = useState(false), [challenge, setChallenge] = useState(false)
   useQuranGoals()
   const groups = [...new Set(plans.map(p => p.owner_id || ''))]
   return <div>
-    <Btn kind="primary" className="wide" onClick={() => setPick(true)}>＋ {t('qp_new')}</Btn>
+    <div className="row"><Btn kind="primary" onClick={() => setPick(true)}>＋ {t('qp_new')}</Btn><Btn onClick={() => setChallenge(true)}>🔥 {t('qp_challenge')}</Btn></div>
     {!plans.length && <Empty>{t('add_quran_plan_hint')}</Empty>}
     {groups.map(g => { const who = people.find(x => x.id === g); return <Card key={g || 'me'} title={who ? who.name : t('hz_me')} icon={who ? who.icon || '🧒' : '🤍'}>
       {plans.filter(p => (p.owner_id || '') === g).map(p => <MiniPlan key={p.id} plan={p} date={nav.date} />)}
@@ -464,6 +454,7 @@ function QuranPlansTab() {
     {showArch && <ul className="simple">{archived.map(p => <li key={p.id} onClick={() => go({ id: 'plan:' + p.id })}>{p.title}</li>)}</ul>}
     {pick && <Modal title={t('qp_new')} onClose={() => setPick(false)}><div className="type-pick">{TRACKS.map(tr => <button key={tr} className="life-tile" onClick={() => { setPick(false); setTrack(tr) }}><span className="lt-ic">{TRACK_ICON[tr]}</span><b>{t('tr_' + tr)}</b><small className="muted">{t('trd_' + tr)}</small></button>)}</div></Modal>}
     {track && <PlanForm track={track} onClose={() => setTrack(null)} />}
+    {challenge && <ItemForm initial={{ domain: 'worship', kind: 'habit', title: t('qp_challenge_title'), quran_challenge: true, current_date_: nav.date, recurrence: { freq: 'daily' }, challenge_days: 7 }} onClose={() => setChallenge(false)} />}
     {tpl && <PlanForm track={tpl.track} preset={{ ...tpl.preset, title: t('qpt_' + tpl.k) }} onClose={() => setTpl(null)} />}
   </div>
 }
