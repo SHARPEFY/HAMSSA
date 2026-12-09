@@ -194,7 +194,7 @@ function Pregnancy() {
     <RedFlags kind="pregnant" />
     {appt && <AppointmentForm initial={appt} onClose={() => setAppt(null)} />}
     {born && <BornDialog onClose={() => setBorn(false)} onDone={(date, name) => {
-      if (name) store.save('people', { name, relation: 'child', icon: '👶', birth: date })
+      if (name) store.save('people', { name, relation: 'daughter', icon: '👶', birth: date, living: 'with_me' })
       setR({ birth: date, nifas_end: null, last_lmp: r.lmp, lmp: null, due: null, bag: {} }); setMode('postpartum'); setBorn(false)
     }} />}
     {ended && <Modal title="🤍" onClose={() => setEnded(false)}><p>{t('pg_end_text')}</p>

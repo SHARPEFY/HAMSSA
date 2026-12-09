@@ -17,11 +17,13 @@ type Tab = typeof TABS[number]
 const STAGES = ['todo', 'doing', 'done'] as const
 
 export function WorkStudyScreen({ domain }: { domain: 'work' | 'learning' }) {
-  const { t, nav, go } = useApp()
+  const { t, nav, go, profile } = useApp()
+  const tracks = useRecs('subject')
+  const showGrades = isAcademicStage(profile.learn_profile?.stage) || profile.learn_profile?.focus === 'academic' || tracks.some(x => x.ltype === 'academic')
   const tab = ((TABS as readonly string[]).includes(nav.sub || '') ? nav.sub : 'dash') as Tab
   return <div>
     <SpaceBar />
-    <div className="ws-tabs">{TABS.map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k, id: undefined }, true)}>{t('ws_' + k)}</button>)}</div>
+    <div className="ws-tabs">{TABS.filter(k => k !== 'grades' || showGrades).map(k => <button key={k} className={k === tab ? 'on' : ''} onClick={() => go({ sub: k, id: undefined }, true)}>{t('ws_' + k)}</button>)}</div>
     {tab === 'dash' && <Dashboard domain={domain} />}
     {tab === 'projects' && <Projects domain={domain} />}
     {tab === 'focus' && <Focus />}
@@ -325,66 +327,183 @@ function SessionEnd({ onSave }: { onSave: (q: number, note: string) => void }) {
   </div>
 }
 
-// ───────────── study: subjects, units, exams → reverse plan in the agenda ─────────────
+// ───────────── learning: profile + flexible tracks (academic, skills, languages, religious, professional, hobbies) ─────────────
+export const LTYPES: [string, string][] = [['skill', '🛠️'], ['academic', '🎓'], ['language', '🗣️'], ['religious', '📿'], ['professional', '💼'], ['hobby', '🎨'], ['other', '✨']]
+const METHODS: [string, string][] = [['online_course', '💻'], ['video', '🎥'], ['book', '📚'], ['mentor', '👩‍🏫'], ['practice', '🔧'], ['school', '🏫'], ['group', '👥'], ['app', '📱']]
+const LEVELS = ['beginner', 'intermediate', 'advanced', 'expert'] as const
+const STAGES_L = ['primary', 'middle', 'secondary', 'university', 'professional', 'at_home', 'retired', 'other'] as const
+const ltIcon = (k?: string) => (LTYPES.find(x => x[0] === k) || LTYPES[6])[1]
+export const isAcademicStage = (st?: string) => ['primary', 'middle', 'secondary', 'university'].includes(st || '')
+
+function LearnProfileForm({ onDone }: { onDone?: () => void }) {
+  const { t, profile, setProfile } = useApp()
+  const lp: Record<string, any> = profile.learn_profile || {}
+  const [f, setF] = useState<any>({ stage: lp.stage || '', focus: lp.focus || 'skills' })
+  return <Card title={t('lp_title')} icon="🧭">
+    <p className="muted small">{t('lp_intro')}</p>
+    <Field label={t('lp_stage')}><div className="chips">{STAGES_L.map(st => <button key={st} className={`chip ${f.stage === st ? 'on' : ''}`} onClick={() => setF({ ...f, stage: st })}>{t('lps_' + st)}</button>)}</div></Field>
+    <Field label={t('lp_focus')}><div className="seg3">{['skills', 'academic', 'both'].map(x => <button key={x} className={f.focus === x ? 'on' : ''} onClick={() => setF({ ...f, focus: x })}>{t('lpf_' + x)}</button>)}</div></Field>
+    <div className="row end"><Btn kind="primary" disabled={!f.stage} onClick={() => { setProfile({ learn_profile: f }); onDone?.() }}>{t('save')}</Btn></div>
+  </Card>
+}
+
 function Study() {
-  const { t, today, lang, store } = useApp()
-  const subjects = useRecs('subject'), units = useRecs('unit'), exams = useRecs('exam')
+  const { t, today, lang, profile, nav, go } = useApp()
+  const tracks = useRecs('subject'), exams = useRecs('exam'), sessions = useRecs('session')
+  const [form, setForm] = useState<any>(null), [editProfile, setEditProfile] = useState(false)
+  const lp: Record<string, any> = profile.learn_profile || {}
+  const sel = tracks.find(x => x.id === nav.id)
+  if (!lp.stage || editProfile) return <LearnProfileForm onDone={() => setEditProfile(false)} />
+  if (sel) return <TrackView s={sel} onEdit={() => setForm(sel)} formEl={form && <TrackForm initial={form} onClose={() => setForm(null)} />} />
+  const week = weekDays(today)
+  const weekMin = (id: string) => sessions.filter(x => x.parent_id === id && week.includes(x.current_date_)).reduce((a, x) => a + Number(x.minutes || 0), 0)
+  const active = tracks.filter(x => x.status !== 'done'), finished = tracks.filter(x => x.status === 'done')
+  const Row1 = ({ x }: { x: Row }) => { const wm = weekMin(x.id), target = Number(x.hours_week || 0) * 60; const nx = exams.filter(e => e.parent_id === x.id && e.current_date_ >= today).sort((a, b) => a.current_date_.localeCompare(b.current_date_))[0]
+    return <button className="proj-row" onClick={() => go({ id: x.id })}>
+      <span className="pr-ic">{x.icon || ltIcon(x.ltype)}</span>
+      <span className="pr-main"><b>{x.title}</b><small className="muted">{t('lt_' + (x.ltype || 'other'))}{x.level ? ' · ' + t('lv2_' + x.level) + (x.target_level && x.target_level !== x.level ? ' → ' + t('lv2_' + x.target_level) : '') : ''} · {x.schedule === 'fixed' ? '📅 ' + (x.days || []).map((w: number) => t('wd_' + w)).join('، ') + (x.time ? ' ' + x.time : '') : '🌊 ' + t('ls_flexible')}{nx ? ' · 📝 ' + t('in_days', { n: daysLeft(nx.current_date_, today) }) : ''}</small>
+        {target > 0 && <span className="bal-track"><i style={{ width: `${Math.min(100, Math.round((wm / target) * 100))}%` }} /></span>}</span>
+      {target > 0 ? <small className="muted">{Math.round(wm / 6) / 10}/{x.hours_week}h</small> : <span />}<span className="pr-go">‹</span>
+    </button> }
+  return <div>
+    <p className="muted small">🧭 {t('lps_' + lp.stage)} · {t('lpf_' + lp.focus)} <button className="link" onClick={() => setEditProfile(true)}>✎</button></p>
+    <Btn kind="primary" className="wide" onClick={() => setForm({ ltype: lp.focus === 'academic' ? 'academic' : 'skill', schedule: 'flexible', methods: [], level: 'beginner', start: today })}>＋ {t('lt_new')}</Btn>
+    {active.length ? <div className="proj-list">{active.map(x => <Row1 key={x.id} x={x} />)}</div> : <Empty>{t('lt_empty')}</Empty>}
+    {finished.length > 0 && <details><summary className="muted small">✓ {t('lt_finished')} ({finished.length})</summary><div className="proj-list">{finished.map(x => <Row1 key={x.id} x={x} />)}</div></details>}
+    <p className="muted small">{t('lt_hint')}</p>
+    {form && <TrackForm initial={form} onClose={() => setForm(null)} />}
+    <span hidden>{lang}</span>
+  </div>
+}
+
+/** Add/edit what I'm learning: what, which kind, how, when (fixed slots → agenda, or flexible hours/week), level, goal. */
+function TrackForm({ initial, onClose }: { initial: Row; onClose: () => void }) {
+  const { t, store, today, toast, go } = useApp()
   const save = useSaveRec()
-  const [n, setN] = useState(''), [sel, setSel] = useState<string | null>(null), [nu, setNu] = useState(''), [exam, setExam] = useState<any>(null), [preview, setPreview] = useState<any>(null)
-  const s = subjects.find(x => x.id === sel)
-  if (s) {
-    const us = units.filter(u => u.parent_id === s.id).sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
-    const ex = exams.filter(e => e.parent_id === s.id).sort((a, b) => String(a.current_date_).localeCompare(String(b.current_date_)))
-    const done = us.filter(u => u.done).length
-    const makePlan = (e: Row) => {
-      const target = us.filter(u => (e.units || us.map(x => x.id)).includes(u.id))
-      setPreview({ e, plan: examPlan(target.map(u => ({ id: u.id, weight: Number(u.weight || 1) })), addDays(today, 1), e.current_date_, { finalDays: 2 }) })
+  const [f, setF] = useState<any>({ methods: [], days: [], ...initial })
+  const set = (patch: any) => setF({ ...f, ...patch })
+  const isNew = !f.id
+  const toggleM = (m: string) => set({ methods: f.methods.includes(m) ? f.methods.filter((x: string) => x !== m) : [...f.methods, m] })
+  const submit = () => {
+    if (!f.title?.trim()) return
+    const id = f.id || crypto.randomUUID()
+    save('subject', { domain: 'learning', ...f, id, title: f.title.trim(), icon: f.icon || ltIcon(f.ltype), coef: f.coef || 1 })
+    // fixed schedule → one recurring agenda item kept in sync with the track
+    const slotId = f.slot_id || crypto.randomUUID()
+    if (f.schedule === 'fixed' && (f.days || []).length) {
+      const end = f.time && f.duration ? (() => { const [h, m] = f.time.split(':').map(Number); const x = h * 60 + m + Number(f.duration); return `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}` })() : null
+      store.save('items', { id: slotId, kind: 'study', domain: 'learning', title: (f.icon || ltIcon(f.ltype)) + ' ' + f.title.trim(), icon: f.icon || ltIcon(f.ltype), track_id: id, recurrence: { freq: 'weekly', byweekday: f.days }, original_date: f.start || today, current_date_: f.start || today, start_time: f.time || null, end_time: end, flexible: false, priority: 'important', deleted_at: null })
+      save('subject', { domain: 'learning', ...f, id, title: f.title.trim(), icon: f.icon || ltIcon(f.ltype), slot_id: slotId })
+    } else if (f.slot_id) store.remove('items', f.slot_id)
+    toast(isNew ? t('lt_added') : t('saved'))
+    onClose(); if (isNew) go({ id })
+  }
+  return <Modal title={isNew ? '＋ ' + t('lt_new') : '✎ ' + f.title} onClose={onClose}><div className="form">
+    <Field label={t('lt_what')}><input autoFocus={isNew} value={f.title || ''} onChange={e => set({ title: e.target.value })} placeholder={t('lt_what_ph')} /></Field>
+    <Field label={t('lt_type')}><div className="chips">{LTYPES.map(([k, ic]) => <button key={k} className={`chip ${f.ltype === k ? 'on' : ''}`} onClick={() => set({ ltype: k, icon: !f.icon || LTYPES.some(x => x[1] === f.icon) ? ic : f.icon })}>{ic} {t('lt_' + k)}</button>)}</div></Field>
+    <Field label={t('lt_how')}><div className="chips">{METHODS.map(([k, ic]) => <button key={k} className={`chip ${f.methods.includes(k) ? 'on' : ''}`} onClick={() => toggleM(k)}>{ic} {t('lm_' + k)}</button>)}</div></Field>
+    <div className="row"><Field label={t('lt_source')}><input value={f.source || ''} onChange={e => set({ source: e.target.value })} placeholder={t('lt_source_ph')} /></Field><Field label={t('lt_link')}><input type="url" value={f.link || ''} onChange={e => set({ link: e.target.value })} placeholder="https://" /></Field></div>
+    <Field label={t('lt_when')}><div className="seg3 seg2">{['flexible', 'fixed'].map(x => <button key={x} className={(f.schedule || 'flexible') === x ? 'on' : ''} onClick={() => set({ schedule: x })}>{x === 'flexible' ? '🌊 ' + t('ls_flexible') : '📅 ' + t('ls_fixed')}</button>)}</div></Field>
+    {(f.schedule || 'flexible') === 'flexible' ? <Field label={t('lt_hours_week')}><input type="number" min={0} step={0.5} className="num" value={f.hours_week || ''} onChange={e => set({ hours_week: Number(e.target.value) || null })} placeholder="3" /></Field>
+      : <><Field label={t('lt_days')}><div className="chips">{[6, 0, 1, 2, 3, 4, 5].map(w => { const on = (f.days || []).includes(w); return <button key={w} className={`chip ${on ? 'on' : ''}`} onClick={() => set({ days: on ? f.days.filter((x: number) => x !== w) : [...(f.days || []), w] })}>{t('wd_' + w)}</button> })}</div></Field>
+        <div className="row"><Field label={t('start')}><input type="time" value={f.time || ''} onChange={e => set({ time: e.target.value })} /></Field><Field label={t('lt_duration')}><input type="number" min={10} step={5} className="num" value={f.duration || ''} onChange={e => set({ duration: Number(e.target.value) || null })} placeholder="60" /></Field></div>
+        <p className="muted small">{t('lt_fixed_hint')}</p></>}
+    <div className="row"><Field label={t('lt_level_now')}><select value={f.level || 'beginner'} onChange={e => set({ level: e.target.value })}>{LEVELS.map(l => <option key={l} value={l}>{t('lv2_' + l)}</option>)}</select></Field>
+      <Field label={t('lt_level_goal')}><select value={f.target_level || ''} onChange={e => set({ target_level: e.target.value || null })}><option value="">—</option>{LEVELS.map(l => <option key={l} value={l}>{t('lv2_' + l)}</option>)}</select></Field></div>
+    <Field label={t('lt_goal')}><textarea rows={2} value={f.goal || ''} onChange={e => set({ goal: e.target.value })} placeholder={t('lt_goal_ph')} /></Field>
+    <div className="row"><Field label={t('ws_start_date')}><input type="date" value={f.start || ''} onChange={e => set({ start: e.target.value || null })} /></Field><Field label={t('lt_target_date')}><input type="date" value={f.target_date || ''} onChange={e => set({ target_date: e.target.value || null })} /></Field></div>
+    <div className="row end">
+      {!isNew && <Btn onClick={() => { save('subject', { ...f, status: f.status === 'done' ? 'active' : 'done' }); onClose() }}>{f.status === 'done' ? '↺ ' + t('lt_resume') : '🏁 ' + t('lt_mark_done')}</Btn>}
+      {!isNew && <DeleteRec id={f.id} onDone={() => { if (f.slot_id) store.remove('items', f.slot_id); onClose(); go({ id: undefined }) }} />}
+      <Btn onClick={onClose}>{t('cancel')}</Btn><Btn kind="primary" disabled={!f.title?.trim()} onClick={submit}>{isNew ? t('add') : t('save')}</Btn>
+    </div>
+  </div></Modal>
+}
+
+function TrackView({ s, onEdit, formEl }: { s: Row; onEdit: () => void; formEl: React.ReactNode }) {
+  const { t, today, lang, store, go } = useApp()
+  const save = useSaveRec()
+  const units = useRecs('unit', u => u.parent_id === s.id, [s.id]).sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
+  const exams = useRecs('exam', e => e.parent_id === s.id, [s.id]).sort((a, b) => String(a.current_date_).localeCompare(String(b.current_date_)))
+  const sessions = useRecs('session', x => x.parent_id === s.id, [s.id]).sort((a, b) => String(b.current_date_).localeCompare(String(a.current_date_)))
+  const cards = useRecs('card', c => c.parent_id === s.id, [s.id])
+  const [nu, setNu] = useState(''), [exam, setExam] = useState<any>(null), [preview, setPreview] = useState<any>(null), [ms, setMs] = useState(''), [res, setRes] = useState({ title: '', url: '' })
+  const academic = s.ltype === 'academic'
+  const week = weekDays(today)
+  const wm = sessions.filter(x => week.includes(x.current_date_)).reduce((a, x) => a + Number(x.minutes || 0), 0)
+  const total = sessions.reduce((a, x) => a + Number(x.minutes || 0), 0)
+  const milestones: { t: string; done?: boolean }[] = s.milestones || []
+  const resources: { title: string; url?: string; done?: boolean }[] = s.resources || []
+  const makePlan = (e: Row) => { const target = units.filter(u => (e.units || units.map(x => x.id)).includes(u.id)); setPreview({ e, plan: examPlan(target.map(u => ({ id: u.id, weight: Number(u.weight || 1) })), addDays(today, 1), e.current_date_, { finalDays: 2 }) }) }
+  const apply = () => {
+    for (const it of store.all('items').filter((i: Row) => i.exam_id === preview.e.id && i.status !== 'done')) store.remove('items', it.id)
+    for (const d of preview.plan) {
+      const title = [...d.learn.map((id: string) => '📖 ' + units.find(u => u.id === id)?.title), ...(d.review.length ? ['🔁 ' + t('ws_review_n', { n: d.review.length })] : [])].join(' · ')
+      store.save('items', { kind: 'study', domain: 'learning', title: `${s.title}: ${title}`, icon: s.icon || '📘', current_date_: d.date, original_date: d.date, exam_id: preview.e.id, priority: 'important', flexible: true })
     }
-    const apply = () => {
-      for (const it of store.all('items').filter((i: Row) => i.exam_id === preview.e.id && i.status !== 'done')) store.remove('items', it.id)
-      for (const d of preview.plan) {
-        const title = [...d.learn.map((id: string) => '📖 ' + us.find(u => u.id === id)?.title), ...(d.review.length ? ['🔁 ' + t('ws_review_n', { n: d.review.length })] : [])].join(' · ')
-        store.save('items', { kind: 'study', domain: 'learning', title: `${s.title}: ${title}`, icon: s.icon || '📘', current_date_: d.date, original_date: d.date, exam_id: preview.e.id, priority: 'important', flexible: true })
-      }
-      setPreview(null)
-    }
-    return <div>
-      <Btn kind="ghost" onClick={() => setSel(null)}>‹ {t('ws_study')}</Btn>
-      <h2>{s.icon || '📘'} {s.title} <small className="muted">{done}/{us.length}</small></h2>
-      <div className="grid2">
+    setPreview(null)
+  }
+  return <div>
+    <Btn kind="ghost" onClick={() => go({ id: undefined })}>‹ {t('ws_study')}</Btn>
+    <Card className="proj-head">
+      <h2>{s.icon || ltIcon(s.ltype)} {s.title}</h2>
+      <p className="muted small">{t('lt_' + (s.ltype || 'other'))}{s.level ? ' · ' + t('lv2_' + s.level) + (s.target_level ? ' → ' + t('lv2_' + s.target_level) : '') : ''}{s.source ? ' · ' + s.source : ''}{s.target_date ? ' · 🎯 ' + fmtDate(s.target_date, lang, { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</p>
+      {(s.methods || []).length > 0 && <div className="row wrap">{s.methods.map((m: string) => <small key={m} className="tag">{METHODS.find(x => x[0] === m)?.[1]} {t('lm_' + m)}</small>)}</div>}
+      <p className="small">{s.schedule === 'fixed' ? '📅 ' + (s.days || []).map((w: number) => t('wd_' + w)).join('، ') + (s.time ? ' · ' + s.time : '') + ' ' + t('lt_in_agenda') : '🌊 ' + t('ls_flexible') + (s.hours_week ? ' · ' + t('lt_week_progress', { a: Math.round(wm / 6) / 10, b: s.hours_week }) : '')}</p>
+      {s.hours_week > 0 && <span className="bal-track"><i style={{ width: `${Math.min(100, Math.round((wm / (s.hours_week * 60)) * 100))}%` }} /></span>}
+      {s.goal && <p className="small">🎯 {s.goal}</p>}
+      <div className="action-row">
+        <Btn kind="primary" onClick={() => go({ sub: 'focus', id: s.id })}>⏱️ {t('lt_session')}</Btn>
+        <Btn onClick={() => go({ sub: 'cards', id: undefined })}>🃏 {cards.length}</Btn>
+        {s.link ? <a className="btn" href={s.link} target="_blank" rel="noreferrer">🔗 {t('lt_open')}</a> : <span />}
+        <Btn onClick={onEdit}>✎ {t('edit')}</Btn>
+      </div>
+    </Card>
+    <div className="grid2">
+      {academic ? <>
         <Card title={t('ws_units')} icon="📑">
-          <ul className="simple">{us.map(u => <li key={u.id}><label className="check"><input type="checkbox" checked={!!u.done} onChange={() => save('unit', { ...u, done: !u.done })} />{u.title}</label>
+          <ul className="simple">{units.map(u => <li key={u.id}><label className="check"><input type="checkbox" checked={!!u.done} onChange={() => save('unit', { ...u, done: !u.done })} />{u.title}</label>
             <select className="mini" value={u.weight || 1} onChange={e => save('unit', { ...u, weight: Number(e.target.value) })} title={t('ws_weight')}>{[1, 2, 3].map(w => <option key={w} value={w}>{'●'.repeat(w)}</option>)}</select>
             <button className="link" onClick={() => store.remove('items', u.id)}>✕</button></li>)}</ul>
-          <div className="row"><input value={nu} onChange={e => setNu(e.target.value)} placeholder={t('ws_unit_ph')} onKeyDown={e => { if (e.key === 'Enter' && nu.trim()) { save('unit', { domain: 'learning', parent_id: s.id, title: nu.trim(), order: us.length }); setNu('') } }} /><Btn onClick={() => { if (nu.trim()) { save('unit', { domain: 'learning', parent_id: s.id, title: nu.trim(), order: us.length }); setNu('') } }}>＋</Btn></div>
+          <div className="row"><input value={nu} onChange={e => setNu(e.target.value)} placeholder={t('ws_unit_ph')} onKeyDown={e => { if (e.key === 'Enter' && nu.trim()) { save('unit', { domain: 'learning', parent_id: s.id, title: nu.trim(), order: units.length }); setNu('') } }} /><Btn onClick={() => { if (nu.trim()) { save('unit', { domain: 'learning', parent_id: s.id, title: nu.trim(), order: units.length }); setNu('') } }}>＋</Btn></div>
           <p className="muted small">{t('ws_weight_hint')}</p>
         </Card>
         <Card title={t('ws_exams')} icon="📝" action={<Btn kind="ghost" onClick={() => setExam({ parent_id: s.id, title: '', current_date_: addDays(today, 14) })}>＋</Btn>}>
-          {ex.length ? <ul className="simple">{ex.map(e => <li key={e.id}><b>{e.title}</b> — {fmtDate(e.current_date_, lang, { weekday: 'short', day: 'numeric', month: 'short' })} {e.current_date_ >= today && <small className="muted">({t('in_days', { n: daysLeft(e.current_date_, today) })})</small>}
+          {exams.length ? <ul className="simple">{exams.map(e => <li key={e.id}><b>{e.title}</b> — {fmtDate(e.current_date_, lang, { weekday: 'short', day: 'numeric', month: 'short' })} {e.current_date_ >= today && <small className="muted">({t('in_days', { n: daysLeft(e.current_date_, today) })})</small>}
             {e.current_date_ > today && <Btn kind="ghost" onClick={() => makePlan(e)}>🗺️ {t('ws_reverse_plan')}</Btn>}</li>)}</ul> : <Empty>{t('ws_no_exams')}</Empty>}
           <p className="muted small">{t('ws_reverse_hint')}</p>
         </Card>
-      </div>
-      {exam && <Modal title={t('ws_new_exam')} onClose={() => setExam(null)}><div className="form">
-        <Field label={t('title')}><input value={exam.title} onChange={e => setExam({ ...exam, title: e.target.value })} placeholder={t('ws_exam_ph')} /></Field>
-        <Field label={t('date')}><input type="date" value={exam.current_date_} onChange={e => setExam({ ...exam, current_date_: e.target.value })} /></Field>
-        <p className="small">{t('ws_exam_units')}</p>
-        <div className="chips">{us.map(u => { const on = (exam.units || us.map(x => x.id)).includes(u.id); return <button key={u.id} className={`chip ${on ? 'on' : ''}`} onClick={() => { const cur: string[] = exam.units || us.map(x => x.id); setExam({ ...exam, units: on ? cur.filter(x => x !== u.id) : [...cur, u.id] }) }}>{u.title}</button> })}</div>
-        <Btn kind="primary" onClick={() => { if (exam.title) { save('exam', { domain: 'learning', ...exam }); setExam(null) } }}>{t('save')}</Btn>
-      </div></Modal>}
-      {preview && <Modal title={'🗺️ ' + t('ws_reverse_plan')} onClose={() => setPreview(null)}>
-        {preview.plan.length ? <><ul className="simple small">{preview.plan.map((d: any) => <li key={d.date}><b>{fmtDate(d.date, lang, { weekday: 'short', day: 'numeric', month: 'short' })}</b> — {d.learn.map((id: string) => '📖 ' + us.find(u => u.id === id)?.title).join('، ')}{d.review.length ? ` 🔁 ${t('ws_review_n', { n: d.review.length })}` : ''}</li>)}</ul>
-          <p className="muted small">{t('ws_plan_explain')}</p>
-          <div className="row end"><Btn onClick={() => setPreview(null)}>{t('cancel')}</Btn><Btn kind="primary" onClick={apply}>📅 {t('ws_add_to_agenda')}</Btn></div></> : <p>{t('ws_plan_need_units')}</p>}
-      </Modal>}
+      </> : <>
+        <Card title={t('lt_roadmap')} icon="🗺️">
+          <p className="muted small">{t('lt_roadmap_hint')}</p>
+          <ul className="simple">{milestones.map((m, i) => <li key={i}><label className="check"><input type="checkbox" checked={!!m.done} onChange={() => save('subject', { ...s, milestones: milestones.map((x, j) => j === i ? { ...x, done: !x.done } : x) })} />{m.t}</label> <button className="link" onClick={() => save('subject', { ...s, milestones: milestones.filter((_, j) => j !== i) })}>✕</button></li>)}</ul>
+          <div className="row"><input value={ms} onChange={e => setMs(e.target.value)} placeholder={t('lt_milestone_ph')} onKeyDown={e => { if (e.key === 'Enter' && ms.trim()) { save('subject', { ...s, milestones: [...milestones, { t: ms.trim() }] }); setMs('') } }} /><Btn onClick={() => { if (ms.trim()) { save('subject', { ...s, milestones: [...milestones, { t: ms.trim() }] }); setMs('') } }}>＋</Btn></div>
+          {milestones.length > 0 && <p className="small">{milestones.filter(m => m.done).length}/{milestones.length} ✓</p>}
+        </Card>
+        <Card title={t('lt_resources')} icon="📎">
+          <ul className="simple">{resources.map((r, i) => <li key={i}><label className="check"><input type="checkbox" checked={!!r.done} onChange={() => save('subject', { ...s, resources: resources.map((x, j) => j === i ? { ...x, done: !x.done } : x) })} />{r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title || r.url}</a> : r.title}</label> <button className="link" onClick={() => save('subject', { ...s, resources: resources.filter((_, j) => j !== i) })}>✕</button></li>)}</ul>
+          <div className="row wrap"><input value={res.title} onChange={e => setRes({ ...res, title: e.target.value })} placeholder={t('lt_resource_ph')} /><input type="url" value={res.url} onChange={e => setRes({ ...res, url: e.target.value })} placeholder="https://" /><Btn onClick={() => { if (res.title.trim() || res.url.trim()) { save('subject', { ...s, resources: [...resources, { title: res.title.trim(), url: res.url.trim() || undefined }] }); setRes({ title: '', url: '' }) } }}>＋</Btn></div>
+        </Card>
+      </>}
+      <Card title={t('lt_practice_log')} icon="⏱️">
+        <p className="small">{t('lt_total_time', { h: Math.round(total / 6) / 10 })}</p>
+        {sessions.length ? <ul className="simple small">{sessions.slice(0, 8).map(x => <li key={x.id}>{fmtDate(x.current_date_, lang, { day: 'numeric', month: 'short' })} — {x.minutes} {t('min')}{x.note ? ' · ' + x.note : ''}</li>)}</ul> : <p className="muted small">{t('lt_practice_hint')}</p>}
+      </Card>
+      <Card title={t('notes')} icon="📝"><AutoText rows={4} value={s.notes || ''} placeholder={t('lt_notes_ph')} onSave={v => save('subject', { ...s, notes: v })} /></Card>
     </div>
-  }
-  return <div>
-    <div className="row"><input value={n} onChange={e => setN(e.target.value)} placeholder={t('ws_subject_ph')} /><Btn kind="primary" onClick={() => { if (n.trim()) { save('subject', { domain: 'learning', title: n.trim(), icon: '📘', coef: 1 }); setN('') } }}>＋</Btn></div>
-    {subjects.length ? <div className="people">{subjects.map(x => { const us = units.filter(u => u.parent_id === x.id); const nx = exams.filter(e => e.parent_id === x.id && e.current_date_ >= today).sort((a, b) => a.current_date_.localeCompare(b.current_date_))[0]
-      return <Card key={x.id} onClick={() => setSel(x.id)} title={<>{x.icon || '📘'} {x.title}</>}><Ring value={us.length ? us.filter(u => u.done).length / us.length : 0} label={`${us.filter(u => u.done).length}/${us.length}`} />{nx && <small className="muted"> 📝 {t('in_days', { n: daysLeft(nx.current_date_, today) })}</small>}</Card> })}</div>
-      : <Empty>{t('ws_no_subjects')}</Empty>}
-    <p className="muted small">{t('ws_study_hint')}</p>
+    {exam && <Modal title={t('ws_new_exam')} onClose={() => setExam(null)}><div className="form">
+      <Field label={t('title')}><input value={exam.title} onChange={e => setExam({ ...exam, title: e.target.value })} placeholder={t('ws_exam_ph')} /></Field>
+      <Field label={t('date')}><input type="date" value={exam.current_date_} onChange={e => setExam({ ...exam, current_date_: e.target.value })} /></Field>
+      <p className="small">{t('ws_exam_units')}</p>
+      <div className="chips">{units.map(u => { const on = (exam.units || units.map(x => x.id)).includes(u.id); return <button key={u.id} className={`chip ${on ? 'on' : ''}`} onClick={() => { const cur: string[] = exam.units || units.map(x => x.id); setExam({ ...exam, units: on ? cur.filter(x => x !== u.id) : [...cur, u.id] }) }}>{u.title}</button> })}</div>
+      <div className="row end"><Btn onClick={() => setExam(null)}>{t('cancel')}</Btn><Btn kind="primary" disabled={!exam.title} onClick={() => { save('exam', { domain: 'learning', ...exam }); setExam(null) }}>{t('save')}</Btn></div>
+    </div></Modal>}
+    {preview && <Modal title={'🗺️ ' + t('ws_reverse_plan')} onClose={() => setPreview(null)}>
+      {preview.plan.length ? <><ul className="simple small">{preview.plan.map((d: any) => <li key={d.date}><b>{fmtDate(d.date, lang, { weekday: 'short', day: 'numeric', month: 'short' })}</b> — {d.learn.map((id: string) => '📖 ' + units.find(u => u.id === id)?.title).join('، ')}{d.review.length ? ` 🔁 ${t('ws_review_n', { n: d.review.length })}` : ''}</li>)}</ul>
+        <p className="muted small">{t('ws_plan_explain')}</p>
+        <div className="row end"><Btn onClick={() => setPreview(null)}>{t('cancel')}</Btn><Btn kind="primary" onClick={apply}>📅 {t('ws_add_to_agenda')}</Btn></div></> : <p>{t('ws_plan_need_units')}</p>}
+    </Modal>}
+    {formEl}
   </div>
 }
 

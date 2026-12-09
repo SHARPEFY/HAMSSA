@@ -105,3 +105,7 @@ Aucune nouvelle table : les nouveaux enregistrements sont des `items` de type `n
 - Grossesse : DPA (DDR + 280 j) ou inverse, semaine + jours, trimestre, date hégirienne, suivis habituels → RDV intelligent, compteur de mouvements (≥ 24 SA), minuteur de contractions avec règle 5-1-1 (≥ 34 SA, local), poids, valise de maternité, notes, signaux d’alerte, naissance (bébé ajouté à la famille) ou fin de grossesse (message doux).
 - Après l’accouchement : jour J+n, **nifas** (jusqu’à 40 j, « les saignements ont cessé ») lié à l’Adoration si activé (`useExcused`), allaitement (côté suivant, dernière tétée, nombre du jour), visite post-natale, conseils et signaux d’alerte.
 - Estimations uniquement, ni contraception ni diagnostic ; tout est chiffré et calculé sur l’appareil.
+
+## 2026-12-09 — العائلة والتعلّم بمنطق مرن
+- العائلة: صلة القرابة بأيقونات + «أين يعيش؟» (معي / بيته / مع والده + أيام الحضانة / مع شخص آخر). من يعيش معكِ لا يظهر في «تنتظر اتصالكِ».
+- التعلّم: ملفّ تعلّم (المرحلة + مهارات/أكاديمي/الاثنان)، ومسارات تعلّم بأنواع وطرق ومصدر ومستوى وهدف، وتوقيت مرن (ساعات/أسبوع) أو ثابت (حصّة متكرّرة في الأجندة). المهارات: خطّة طريق ومصادر وسجلّ ممارسة؛ الأكاديمي: وحدات وامتحانات وخطّة عكسية. تبويب الدرجات يظهر فقط للأكاديمي.

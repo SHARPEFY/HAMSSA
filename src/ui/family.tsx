@@ -3,13 +3,13 @@
 import { useMemo, useState } from 'react'
 import { hijriLabel, toHijri } from '../lib/hijri'
 import { extractMentions, entryDay } from '../lib/journal'
-import { lastContactOf, upcomingDates, warmth, type YearlyDate } from '../lib/life'
+import { ICON_FOR, LIVING, RELATIONS, isChild, isParent, lastContactOf, livingOf, tracksContact, upcomingDates, warmth, withMeOn, type YearlyDate } from '../lib/life'
+import { weekday } from '../lib/dates'
 import type { Row } from '../lib/tables'
 import { AutoText, Btn, Card, Chips, Empty, Field, Modal, fmtDate, useApp, useRows } from './core'
 import { DomainItems } from './health'
 import { useRecs, useSaveRec } from './records'
 
-const RELATIONS = ['child', 'parent', 'partner', 'sibling', 'grandparent', 'relative', 'friend', 'other'] as const
 const RHYTHMS = [0, 1, 3, 7, 14, 30, 90] as const
 const CONTACT = [['call', '📞'], ['visit', '🏠'], ['message', '💬'], ['gift', '🎁'], ['help', '🤝']] as const
 
@@ -33,7 +33,7 @@ export function FamilyScreen() {
   const ups = useMemo(() => upcomingDates(dates, today, 30, hoff), [dates, today, hoff])
   if (nav.id) return <PersonScreen id={nav.id} />
   const states = people.map(p => ({ p, ...warmth(lastContactOf(p.id, contacts), Number(p.rhythm || 0), today) }))
-  const waiting = states.filter(s => Number(s.p.rhythm) > 0 && s.overdue > 0).sort((a, b) => b.overdue - a.overdue)
+  const waiting = states.filter(s => tracksContact(s.p) && Number(s.p.rhythm) > 0 && s.overdue > 0).sort((a, b) => b.overdue - a.overdue)
   return <div>
     {waiting.length > 0 && <Card title={t('fam_waiting')} icon="🤍" className="waiting">
       {waiting.slice(0, 5).map(s => <div key={s.p.id} className="wait-row">
@@ -47,8 +47,8 @@ export function FamilyScreen() {
         <b>{u.inDays === 0 ? t('today') : u.inDays === 1 ? t('tomorrow') : t('in_days', { n: u.inDays })}</b> — {p ? p.icon + ' ' + p.name + ' · ' : ''}{u.y.title}{u.age ? ` (${u.age})` : ''} <small className="muted">{fmtDate(u.date!, lang, { day: 'numeric', month: 'short' })}{u.y.cal === 'h' ? ' · ' + hijriLabel(toHijri(u.date!, hoff), lang, false) : ''}</small>
       </li> })}</ul>
     </Card>}
-    <div className="people">{states.map(s => <Card key={s.p.id} onClick={() => go({ id: s.p.id })} title={<><Warmth w={Number(s.p.rhythm) > 0 ? s.warmth : 1} /> {s.p.icon || '👤'} {s.p.name}</>}>
-      <small className="muted">{t('rel_' + (s.p.relation || 'other'))}{s.days !== null ? ' · ' + t('fam_days_since', { n: s.days }) : ''}</small></Card>)}
+    <div className="people">{states.map(s => { const tc = tracksContact(s.p); const here = withMeOn(s.p, weekday(today)); return <Card key={s.p.id} onClick={() => go({ id: s.p.id })} title={<>{tc && Number(s.p.rhythm) > 0 ? <Warmth w={s.warmth} /> : null} {s.p.icon || ICON_FOR[s.p.relation] || '👤'} {s.p.name}</>}>
+      <small className="muted">{t('rel_' + (s.p.relation || 'other'))} · {here ? '🏠 ' + t('fam_with_me_today') : tc ? (s.days !== null ? t('fam_days_since', { n: s.days }) : t('lv_' + livingOf(s.p))) : t('lv_' + livingOf(s.p))}</small></Card> })}
       <Card className="add-card" onClick={() => setAdd(true)}><p>＋ {t('add_person')}</p></Card></div>
     <DomainItems domain="family" />
     {add && <PersonForm onClose={() => setAdd(false)} />}
@@ -64,13 +64,18 @@ function QuickContact({ person, onDone }: { person: Row; onDone?: () => void }) 
 
 function PersonForm({ onClose, person }: { onClose: () => void; person?: any }) {
   const { t, store } = useApp()
-  const [f, setF] = useState(person || { name: '', relation: 'child', icon: '👧' })
+  const [f, setF] = useState<any>(person || { name: '', relation: 'daughter', icon: '👧' })
+  const living = livingOf(f)
+  const setRel = (r: string) => setF({ ...f, relation: r, icon: !f.icon || Object.values(ICON_FOR).includes(f.icon) ? ICON_FOR[r] : f.icon, living: f.living && (f.living !== 'other_parent' || isChild(r)) ? f.living : undefined })
   return <Modal title={t(person ? 'edit' : 'add_person')} onClose={onClose}><div className="form">
     <Field label={t('name_or_nickname')}><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></Field>
-    <Field label={t('icon')}><input className="icon-in" value={f.icon} onChange={e => setF({ ...f, icon: e.target.value })} /></Field>
-    <Field label={t('relation')}><Chips options={RELATIONS} value={f.relation} onChange={v => setF({ ...f, relation: v })} render={o => t('rel_' + o)} /></Field>
-    <Field label={t('fam_birth')}><input type="date" value={f.birth || ''} onChange={e => setF({ ...f, birth: e.target.value || null })} /></Field>
-    <Btn kind="primary" onClick={() => { if (f.name) { store.save('people', f); onClose() } }}>{t('save')}</Btn>
+    <Field label={t('relation')}><div className="chips">{RELATIONS.map(r => <button key={r} className={`chip ${f.relation === r ? 'on' : ''}`} onClick={() => setRel(r)}>{ICON_FOR[r]} {t('rel_' + r)}</button>)}</div></Field>
+    <Field label={t('lv_question')}><div className="chips">{LIVING.filter(l => l !== 'other_parent' || isChild(f.relation)).map(l => <button key={l} className={`chip ${living === l ? 'on' : ''}`} onClick={() => setF({ ...f, living: l })}>{t('lv_' + l)}</button>)}</div></Field>
+    {living === 'other_parent' && <Field label={t('lv_custody_days')}><div className="chips">{[6, 0, 1, 2, 3, 4, 5].map(w => { const on = (f.custody_days || []).includes(w); return <button key={w} className={`chip ${on ? 'on' : ''}`} onClick={() => setF({ ...f, custody_days: on ? f.custody_days.filter((x: number) => x !== w) : [...(f.custody_days || []), w] })}>{t('wd_' + w)}</button> })}</div></Field>}
+    <p className="muted small">{living === 'with_me' ? t('lv_with_me_hint') : t('lv_away_hint')}</p>
+    <div className="row"><Field label={t('icon')}><input className="icon-in" value={f.icon || ''} onChange={e => setF({ ...f, icon: e.target.value })} /></Field>
+      <Field label={t('fam_birth')}><input type="date" value={f.birth || ''} onChange={e => setF({ ...f, birth: e.target.value || null })} /></Field></div>
+    <div className="row end"><Btn onClick={onClose}>{t('cancel')}</Btn><Btn kind="primary" disabled={!f.name?.trim()} onClick={() => { store.save('people', { ...f, name: f.name.trim(), living }); onClose() }}>{t('save')}</Btn></div>
   </div></Modal>
 }
 
@@ -91,14 +96,15 @@ function PersonScreen({ id }: { id: string }) {
   return <div>
     <Btn kind="ghost" onClick={() => go({ id: undefined })}>‹ {t('d_family')}</Btn>
     <h2>{p.icon} {p.name} <Btn kind="ghost" onClick={() => setEdit(true)}>✎</Btn></h2>
-    {p.relation === 'child' && <p><Btn onClick={() => go({ domain: 'kids', sub: undefined, id })}>🧒 {t('open_kid_space')}</Btn></p>}
+    <p className="muted">{t('rel_' + (p.relation || 'other'))} · {t('lv_' + livingOf(p))}{livingOf(p) === 'other_parent' && (p.custody_days || []).length ? ' · ' + t('lv_with_me_on') + ' ' + p.custody_days.map((w: number) => t('wd_' + w)).join('، ') : ''}</p>
+    {isChild(p.relation) && <p><Btn onClick={() => go({ domain: 'kids', sub: undefined, id })}>🧒 {t('open_kid_space')}</Btn></p>}
     <div className="grid2">
-      <Card title={t('fam_connection')} icon="🤍">
+      {tracksContact(p) ? <Card title={t('fam_connection')} icon="🤍">
         <div className="row"><Warmth w={Number(p.rhythm) > 0 ? w.warmth : 1} /><span>{w.days === null ? t('fam_never') : t('fam_days_since', { n: w.days })}</span></div>
         <Field label={t('fam_rhythm')}><select value={p.rhythm || 0} onChange={e => save({ rhythm: Number(e.target.value) })}>{RHYTHMS.map(r => <option key={r} value={r}>{t('rh_' + r)}</option>)}</select></Field>
         <QuickContact person={p} />
         <ul className="simple small">{contacts.slice(0, 6).map(c => <li key={c.id}>{CONTACT.find(x => x[0] === c.how)?.[1]} {c.title} — {fmtDate(c.current_date_, lang, { day: 'numeric', month: 'short' })} <button className="link" onClick={() => store.remove('items', c.id)}>✕</button></li>)}</ul>
-      </Card>
+      </Card> : <Card title={t('fam_connection')} icon="🏠"><p>{t('lv_with_me_card', { n: p.name })}</p><p className="muted small">{t('lv_change_hint')}</p></Card>}
       <Card title={t('fam_love_card')} icon="💝">
         <label>{t('fam_likes')}<AutoText rows={2} value={p.likes || ''} onSave={v => save({ likes: v })} /></label>
         <label>{t('fam_dislikes')}<AutoText rows={1} value={p.dislikes || ''} onSave={v => save({ dislikes: v })} /></label>
@@ -116,7 +122,7 @@ function PersonScreen({ id }: { id: string }) {
         {mentions.length ? <ul className="simple small">{mentions.slice(0, 4).map(j => <li key={j.id}>{fmtDate(entryDay(j), lang, { day: 'numeric', month: 'short', year: 'numeric' })} — <span className="clip1">{String(j.body).slice(0, 80)}</span></li>)}</ul> : <p className="muted small">{t('fam_journal_hint', { n: p.name })}</p>}
         <Btn kind="ghost" onClick={() => go({ domain: 'hamasat', sub: 'journal', id: undefined })}>📔 {t('open_journal')}</Btn>
       </Card>
-      {p.relation === 'parent' && <Card title={t('parent_care')} icon="🤍">
+      {isParent(p.relation) && <Card title={t('parent_care')} icon="🤍">
         <label>{t('contact_visits')}<AutoText rows={2} value={p.visits || ''} onSave={v => save({ visits: v })} /></label>
         <label>{t('help_followup')}<AutoText rows={2} value={p.help || ''} onSave={v => save({ help: v })} /></label>
       </Card>}

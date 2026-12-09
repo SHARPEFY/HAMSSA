@@ -99,3 +99,26 @@ export function consumption(readings: { date: string; value: number }[]) {
   const r = [...readings].sort((a, b) => a.date.localeCompare(b.date))
   return r.slice(1).map((x, i) => { const days = Math.max(1, diffDays(r[i].date, x.date)); const used = x.value - r[i].value; return { from: r[i].date, to: x.date, used, perDay: Math.round((used / days) * 100) / 100 } })
 }
+
+// ───────────── relations & living arrangements ─────────────
+export const RELATIONS = ['mother', 'father', 'husband', 'son', 'daughter', 'sister', 'brother', 'grandmother', 'grandfather', 'relative', 'friend', 'other'] as const
+export const isChild = (rel?: string) => rel === 'son' || rel === 'daughter' || rel === 'child'
+export const isParent = (rel?: string) => rel === 'mother' || rel === 'father' || rel === 'parent'
+export const isPartner = (rel?: string) => rel === 'husband' || rel === 'partner'
+/** where: with_me (same home — always in touch, no reminders) · own_home · other_parent (child) · with_other */
+export const LIVING = ['with_me', 'own_home', 'other_parent', 'with_other'] as const
+type P = Record<string, any>
+export function livingOf(p: P) {
+  if (p.living) return p.living
+  return isChild(p.relation) || isPartner(p.relation) ? 'with_me' : 'own_home'
+}
+/** Contact reminders make sense only for people who do not live with her. */
+export const tracksContact = (p: P) => livingOf(p) !== 'with_me'
+/** For a child living with the other parent: is the child with her on this date? (custody weekdays) */
+export function withMeOn(p: P, weekdayNum: number) {
+  const l = livingOf(p)
+  if (l === 'with_me') return true
+  if (l === 'other_parent') return (p.custody_days || []).includes(weekdayNum)
+  return false
+}
+export const ICON_FOR: Record<string, string> = { mother: '👩', father: '👨', husband: '🤵', son: '👦', daughter: '👧', sister: '👩', brother: '👨', grandmother: '👵', grandfather: '👴', relative: '🧑', friend: '🫶', other: '👤', child: '🧒', parent: '🧓', partner: '🤵' }

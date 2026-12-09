@@ -2,7 +2,7 @@
 // (measures, firsts, sayings), stars & rewards, memorisation & skills, and a sealed letter for their 18th birthday.
 import { useMemo, useState } from 'react'
 import { addDays, weekday } from '../lib/dates'
-import { ageOf, stars } from '../lib/life'
+import { ageOf, isChild, livingOf, stars, withMeOn } from '../lib/life'
 import type { Row } from '../lib/tables'
 import { AutoText, Btn, Card, Empty, fmtDate, keyId, useApp, useRows } from './core'
 import { OccRow, ItemForm } from './items'
@@ -15,7 +15,7 @@ const JUZ_AMMA = ['النبأ', 'النازعات', 'عبس', 'التكوير', 
 
 export function KidsScreen() {
   const { t, nav, go } = useApp()
-  const kids = useRows('people', p => p.relation === 'child')
+  const kids = useRows('people', p => isChild(p.relation))
   const kid = kids.find(k => k.id === nav.id) || (kids.length === 1 ? kids[0] : null)
   if (!kids.length) return <Card title={t('d_kids')} icon="🧒"><Empty>{t('kids_empty')}</Empty><Btn onClick={() => go({ domain: 'family', sub: undefined, id: undefined })}>👨‍👩‍👧 {t('add_person')}</Btn></Card>
   if (!kid) return <div className="people">{kids.map(k => <KidCard key={k.id} k={k} />)}</div>
@@ -38,6 +38,7 @@ function KidSpace({ k, multi }: { k: Row; multi: boolean }) {
   return <div>
     {multi && <Btn kind="ghost" onClick={() => go({ id: undefined, sub: undefined })}>‹ {t('d_kids')}</Btn>}
     <h2>{k.icon || '🧒'} {k.name} {a && <small className="muted">{t('age_ym', { y: a.y, m: a.m })}</small>}</h2>
+    {livingOf(k) !== 'with_me' && <p className="info-box small">{withMeOn(k, weekday(today)) ? '🏠 ' + t('kid_with_me_today') : '🚗 ' + t('kid_away_today', { w: t('lv_' + livingOf(k)) })}</p>}
     <div className="ws-tabs">{TABS.map(x => <button key={x} className={x === tab ? 'on' : ''} onClick={() => go({ sub: x, id: k.id }, true)}>{t('kt_' + x)}</button>)}</div>
     {tab === 'today' && <KidToday k={k} />}
     {tab === 'homework' && <Homework k={k} />}
