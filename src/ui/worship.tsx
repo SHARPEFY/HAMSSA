@@ -203,7 +203,15 @@ function FastPlanner({ date }: { date: string }) {
   const [type, setType] = useState<string>('qada')
   const existing = plans.find(p => p.current_date_ === day)
   const blocked = !day || day < today || fastingInfo(day, Number(profile.hijri_offset || 0)).some(r => r.kind === 'forbidden')
+  const dates = useMemo(() => Array.from({length: 370}, (_,i) => {
+    const d = addDays(today,i); return { d, reasons: fastingInfo(d,Number(profile.hijri_offset || 0)) }
+  }),[today,profile.hijri_offset])
+  const [occasion, selectOccasion] = useState('white_days')
+  const candidates = dates.filter(x=>x.reasons.some(r=>r.key===occasion))
   return <Card icon="🗓️" title={t('fast_plan_action')}><p>{t('fast_plan_tip')}</p>
+    <fieldset><legend>{lang === 'ar' ? 'اختاري مناسبة الصيام' : 'Choisir une occasion de jeûne'}</legend>
+      <Chips options={['white_days','arafah','tasua','ashura','monday','thursday','shawwal_six','dhul_hijjah_10']} value={occasion} onChange={selectOccasion} render={v=>t('fr_'+v)} />
+      <select aria-label={t('date')} value={candidates.some(x=>x.d===day)?day:''} onChange={e=>{if(e.target.value){choose(e.target.value);setType('nafl')}}}><option value="">{t('date')}</option>{candidates.map(x=><option key={x.d} value={x.d}>{hijriLabel(toHijri(x.d,Number(profile.hijri_offset||0)),lang)} · {fmtDate(x.d,lang)}</option>)}</select></fieldset>
     <Field label={t('date')}><input type="date" min={today} value={day} onChange={e => choose(e.target.value)} /></Field>
     <Chips options={FAST_TYPES} value={type as any} onChange={setType} render={v => t('ft_' + v)} />
     {day && fastingInfo(day, Number(profile.hijri_offset || 0)).some(r => r.kind === 'forbidden') && <p>{t('fast_forbidden_day')}</p>}
@@ -262,12 +270,13 @@ function FastingTab() {
   if (h) { const Y = h.m >= 9 ? h.y : h.y - 1; const back = h.m >= 9 ? (h.m - 9) * 30 + h.d + 2 : (h.m + 3) * 30 + h.d + 2; for (let i = -back - 2; i <= -back + 34; i++) { const d = addDays(nav.date, i); const hh = toHijri(d, off); if (hh && hh.y === Y && hh.m === 9) ramadanDays.push(d) } }
   const monthDone = logs.filter(l => l.status === 'done' && l.log_date.slice(0, 7) === nav.date.slice(0, 7)).length
   return <div className="grid2">
+    <FastPlanner key={nav.date} date={nav.date} />
     <Card title={`${t('fasting')} — ${fmtDate(nav.date, lang, { weekday: 'long', day: 'numeric', month: 'long' })}`} icon="🌙">
       <p><HijriBadge date={nav.date} /></p>
       <div className="chips">{fastingInfo(nav.date, off).map(r => <span key={r.key} className={`chip fast-${r.kind}`} title={r.ref}>{t('fr_' + r.key)}</span>)}</div>
       {nav.date <= today ? <FastLogger date={nav.date} /> : <p>{t('fast_plan_tip')}</p>}
     </Card>
-    <FastPlanner key={nav.date} date={nav.date} />
+
     <Card title={t('qada')} icon="📿">
       <div className="row around"><div className="stat"><b>{q.owed}</b><small>{t('qada_owed')}</small></div><div className="stat"><b>{q.made}</b><small>{t('qada_made')}</small></div><div className="stat"><b className={q.remaining ? 'warn' : 'pos'}>{q.remaining}</b><small>{t('remaining')}</small></div></div>
       <Field label={t('qada_carry')}><input type="number" min={0} className="num" value={profile.qada_carry || 0} onChange={e => setProfile({ qada_carry: Math.max(0, Number(e.target.value)) })} /></Field>
@@ -394,8 +403,15 @@ function QuranDetail() {
 function QuranTab() {
   const { t, nav, go } = useApp()
   const hifz = useRows('quran_plans', p => p.track === 'hifz' && p.status === 'active')
+  const wird = useRows('quran_plans', p=>p.track==='wird' && p.status==='active' && !p.owner_id)
+  const [newWird, setNewWird] = useState(false)
   useQuranGoals()
   return <div className="grid2">
+    <Card title={t('tr_wird')} icon="📗">
+      {wird.map(p=><Btn key={p.id} onClick={()=>go({id:'plan:'+p.id})}>{t('tr_wird')} · {p.title} ›</Btn>)}
+      <Btn onClick={()=>setNewWird(true)}>＋ {t('add_plan')} · {t('tr_wird')}</Btn>
+    </Card>
+    {newWird && <PlanForm track="wird" onClose={()=>setNewWird(false)} />}
     <QuranTodayCard date={nav.date} />
     <LayerSteps />
     {hifz.map(p => <HifzReview key={p.id} plan={p} compact />)}
