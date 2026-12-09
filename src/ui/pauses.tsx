@@ -1,3 +1,4 @@
+import { JUZ_NAMES } from '../lib/hifzmap'
 // «التوقّف والعودة» inside every part (each with its own name) + «توقّفاتي» (all together) + «إنجازاتي».
 // Every moment (stopped / back) is stamped automatically and editable. Pauses link to items, health (cycle), heart, achievements.
 import { useMemo, useState } from 'react'
@@ -199,6 +200,8 @@ export function AchievementsScreen() {
   const tracks = useRecs('subject', x => x.status === 'done')
   const challenges = useRows('items', i => !!i.challenge_resolved && !i.deleted_at)
   const manual = useRecs('achievement')
+  const memos = useRecs('memo')
+  const kids = useRows('people')
   const save = useSaveRec()
   const [add, setAdd] = useState<any>(null)
   const list = [
@@ -206,6 +209,7 @@ export function AchievementsScreen() {
     ...projects.map(p => ({ id: p.id, icon: p.icon || '📁', title: p.title, date: p.done_on || String(p.updated_at || '').slice(0, 10), kind: 'ach_project', table: 'items', go: () => go({ domain: 'work', sub: 'projects', id: p.id }) })),
     ...tracks.map(x => ({ id: x.id, icon: '🎓', title: x.title, date: x.done_on || String(x.updated_at || '').slice(0, 10), kind: 'ach_learning', table: 'items', go: () => go({ domain: 'learning', sub: 'study', id: x.id }) })),
     ...challenges.map(c => ({ id: c.id, icon: '🔥', title: c.title + ' · ' + t('ch_days', { n: c.challenge_days }), date: c.challenge_done_on, kind: c.challenge_resolved === 'habit' ? 'ach_challenge_habit' : 'ach_challenge', table: 'items', go: () => {} })),
+    ...memos.flatMap(mm => Object.entries((mm.juz_done || {}) as Record<string, string>).map(([n, d]) => { const who = kids.find(k => k.id === mm.owner_id); return { id: mm.id + n, icon: '📗', title: `${t('juz')} ${n} — ${JUZ_NAMES[Number(n) - 1]}${who ? ' · ' + who.name : ''}`, date: d, kind: 'ach_juz', table: 'items', go: () => go({ domain: 'worship', sub: 'qmemo', id: undefined }) } })),
     ...manual.map(m => ({ id: m.id, icon: m.icon || '🏅', title: m.title, date: m.current_date_, kind: 'ach_' + (m.akind || 'other'), table: 'items', go: () => setAdd(m) })),
   ].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
   return <div>

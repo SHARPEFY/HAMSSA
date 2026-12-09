@@ -1,8 +1,10 @@
+import { LogScreen, MemoScreen, memoId } from './quran2'
+import { TajweedTab } from './tajweed'
+import { JUZ_NAMES } from '../lib/hifzmap'
 import { FAITH_HABITS, HabitStarters } from './quickadd'
 import { PauseCard } from './pauses'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { ADHKAR, DEFAULT_SUNAN, DHIKR_CATEGORIES, FARD, type Dhikr } from '../content/adhkar'
-import { TAJWEED } from '../content/tajweed'
 import { addDays, diffDays, weekday } from '../lib/dates'
 import { FAST_TYPES, fastingInfo, hijriLabel, qadaBalance, toHijri, upcomingFasts } from '../lib/hijri'
 import { LocationCard } from './location'
@@ -72,12 +74,12 @@ export function PrayerStrip({ date }: { date: string }) {
 }
 
 // ───────────── Worship screen ─────────────
-const TABS = ['prayers', 'qibla', 'fasting', 'ramadan', 'quran', 'misbaha', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings', 'myprojects'] as const
+const TABS = ['prayers', 'qibla', 'fasting', 'ramadan', 'quran', 'misbaha', 'adhkar', 'duas', 'sadaqat', 'lessons', 'tajweed', 'settings', 'myprojects', 'qmemo', 'qplans', 'qlog'] as const
 type Tab = typeof TABS[number]
 /** 5 sections instead of 12 tabs; sub-links (#/…/worship/<tab>) keep working. */
 export const WORSHIP_GROUPS: { k: string; icon: string; tabs: Tab[] }[] = [
   { k: 'pray', icon: '🕌', tabs: ['prayers', 'qibla'] },
-  { k: 'quran', icon: '📗', tabs: ['quran', 'tajweed'] },
+  { k: 'quran', icon: '📗', tabs: ['quran', 'qmemo', 'qplans', 'qlog', 'tajweed'] },
   { k: 'dhikr', icon: '📿', tabs: ['misbaha', 'adhkar', 'duas'] },
   { k: 'fast', icon: '🌙', tabs: ['fasting', 'ramadan'] },
   { k: 'more', icon: '✦', tabs: ['myprojects', 'sadaqat', 'lessons', 'settings'] },
@@ -90,9 +92,13 @@ export function WorshipScreen() {
     <PauseCard part="worship" />
     <div className="seg">{WORSHIP_GROUPS.map(g => <button key={g.k} className={g === group ? 'on' : ''} onClick={() => g !== group && go({ sub: g.tabs[0], id: undefined }, true)}><span>{g.icon}</span><small>{t('wg_' + g.k)}</small></button>)}</div>
     {group.tabs.length > 1 && <Chips options={group.tabs} value={tab} onChange={v => go({ sub: v, id: undefined }, true)} render={o => t('w_' + o)} />}
+    {group.k === 'quran' && nav.id && /^(plan|read|track):/.test(nav.id) ? <QuranDetail /> : <>
     {tab === 'prayers' && <PrayersTab />}
     {tab === 'fasting' && <FastingTab />}
     {tab === 'quran' && <QuranTab />}
+    {tab === 'qmemo' && <MemoScreen />}
+    {tab === 'qplans' && <QuranPlansTab />}
+    {tab === 'qlog' && <LogScreen />}
     <Suspense fallback={<p className="muted center">…</p>}>
     {tab === 'misbaha' && <Misbaha />}
     {tab === 'adhkar' && <AdhkarTab />}
@@ -105,6 +111,7 @@ export function WorshipScreen() {
     {tab === 'tajweed' && <TajweedTab />}
     {tab === 'settings' && <WorshipSettings />}
     {tab === 'myprojects' && <FaithProjects />}
+    </>}
   </div>
 }
 
@@ -257,7 +264,7 @@ function FastingTab() {
   </div>
 }
 // ───────────── Adhkar ─────────────
-function useMushaf(r: Riwaya) {
+export function useMushaf(r: Riwaya) {
   const [m, setM] = useState<Mushaf | null>(null)
   const [err, setErr] = useState(false)
   useEffect(() => { let on = true; loadMushaf(r).then(x => on && setM(x)).catch(() => on && setErr(true)); return () => { on = false } }, [r])
@@ -349,44 +356,67 @@ function LessonsTab() {
     <ul className="simple">{rows.map(r => <li key={r.id}>{r.status === 'done' ? '✓' : '○'} {r.title} <small className="muted">{r.current_date_}</small></li>)}</ul>
   </Card>
 }
-function TajweedTab() {
-  const { lang } = useApp()
-  return <div className="grid2">{TAJWEED.map(s => <Card key={s.id} title={s.title[lang]} icon="🎙️">
-    {s.items.map((it, i) => <details key={i}><summary><b>{it.t[lang]}</b></summary><p>{it.b[lang]}</p></details>)}
-  </Card>)}</div>
-}
-
 // ───────────── Quran ─────────────
-const TRACKS: Track[] = ['wird', 'hifz', 'review', 'tadabbur']
+export const TRACKS: Track[] = ['wird', 'hifz', 'review', 'tadabbur']
 
 function planCfg(p: Row): PlanConfig { return { direction: p.direction, range: p.range, practice_days: p.practice_days, start_date: p.start_date, segments: p.segments } }
 
+function QuranDetail() {
+  const { nav } = useApp()
+  const id = nav.id || ''
+  if (id.startsWith('plan:')) return <PlanScreen planId={id.slice(5)} />
+  if (id.startsWith('read:')) return <Reader riwaya={id.slice(5) as Riwaya} scope={'free:' + id.slice(5)} />
+  return <TrackScreen track={id.slice(6) as Track} />
+}
+/** «اليوم»: what is due today — new memorization, review by mastery, wird — and the family circle. */
 function QuranTab() {
   const { t, nav, go } = useApp()
-  if (nav.id?.startsWith('plan:')) return <PlanScreen planId={nav.id.slice(5)} />
-  if (nav.id?.startsWith('read:')) return <Reader riwaya={nav.id.slice(5) as Riwaya} scope={'free:' + nav.id.slice(5)} />
-  if (nav.id?.startsWith('track:')) return <TrackScreen track={nav.id.slice(6) as Track} />
+  const hifz = useRows('quran_plans', p => p.track === 'hifz' && p.status === 'active')
   return <div className="grid2">
+    <QuranTodayCard date={nav.date} />
+    {hifz.map(p => <HifzReview key={p.id} plan={p} compact />)}
     <FamilyCircle />
-    {TRACKS.map(tr => <TrackCard key={tr} track={tr} />)}
+    <Card title={t('ql_add')} icon="📜" onClick={() => go({ sub: 'qlog' })}><p className="muted small">{t('qt_log_hint')}</p></Card>
     <Card title={t('free_reading')} icon="📖">
       <div className="row"><Btn onClick={() => go({ id: 'read:hafs' })}>{t('riwaya_hafs')}</Btn><Btn onClick={() => go({ id: 'read:warsh' })}>{t('riwaya_warsh')}</Btn></div>
     </Card>
   </div>
 }
-function TrackCard({ track }: { track: Track }) {
+const PLAN_TEMPLATES: { k: string; icon: string; track: Track; preset: PlanPreset }[] = [
+  { k: 'amma3', icon: '🌱', track: 'hifz', preset: { direction: 'backward_surahs', by: 'juz', a: 30, b: 30, targetDays: 90 } },
+  { k: 'tabarak', icon: '🌿', track: 'hifz', preset: { direction: 'backward_surahs', by: 'juz', a: 29, b: 29, targetDays: 120 } },
+  { k: 'khatma30', icon: '📗', track: 'wird', preset: { direction: 'forward', by: 'all', unitKey: 'juz' } },
+  { k: 'khatma60', icon: '📖', track: 'wird', preset: { direction: 'forward', by: 'all', unitKey: 'hizb' } },
+  { k: 'thabit', icon: '🔄', track: 'review', preset: { direction: 'forward', by: 'juz', a: 30, b: 30, unitKey: 'page2' } },
+]
+function QuranPlansTab() {
+  const { t } = useApp()
+  const [tpl, setTpl] = useState<typeof PLAN_TEMPLATES[number] | null>(null)
+  return <div>
+    <Card title={t('qp_templates')} icon="✨">
+      <div className="tpl-row">{PLAN_TEMPLATES.map(x => <button key={x.k} className="tpl" onClick={() => setTpl(x)}><span>{x.icon}</span><b>{t('qpt_' + x.k)}</b><small className="muted">{t('qpt_' + x.k + '_d')}</small></button>)}</div>
+      <p className="muted small">{t('qp_templates_hint')}</p>
+    </Card>
+    <div className="grid2">
+      <FamilyCircle />
+      {TRACKS.map(tr => <TrackCard key={tr} track={tr} />)}
+    </div>
+    {tpl && <PlanForm track={tpl.track} preset={{ ...tpl.preset, title: t('qpt_' + tpl.k) }} onClose={() => setTpl(null)} />}
+  </div>
+}
+export function TrackCard({ track }: { track: Track }) {
   const { t, go } = useApp()
   const plans = useRows('quran_plans', p => p.track === track && p.status !== 'archived')
   return <Card title={t('tr_' + track)} icon={{ wird: '📗', hifz: '🧠', review: '🔄', tadabbur: '💭' }[track]} onClick={() => go({ id: 'track:' + track })}>
     <p className="muted">{plans.length ? t('n_plans', { n: plans.length }) : t('no_plans_yet')}</p>
   </Card>
 }
-function TrackScreen({ track }: { track: Track }) {
+export function TrackScreen({ track }: { track: Track }) {
   const { t, go, nav } = useApp()
   const plans = useRows('quran_plans', p => p.track === track)
   const [add, setAdd] = useState(false)
   return <div>
-    <Btn kind="ghost" onClick={() => go({ id: undefined })}>‹ {t('w_quran')}</Btn>
+    <Btn kind="ghost" onClick={() => go({ id: undefined })}>‹ {t('wg_quran')}</Btn>
     <h2>{t('tr_' + track)}</h2>
     <div className="grid2">
       {plans.map(p => <PlanSummary key={p.id} plan={p} date={nav.date} />)}
@@ -408,7 +438,7 @@ function usePlanState(plan: Row | undefined, date: string) {
   }, [m, plan, progress, date])
 }
 
-function PlanSummary({ plan, date }: { plan: Row; date: string }) {
+export function PlanSummary({ plan, date }: { plan: Row; date: string }) {
   const { t, go } = useApp()
   const s = usePlanState(plan, date)
   return <Card title={plan.title} icon={plan.riwaya === 'warsh' ? '🟢' : '🔵'} onClick={() => go({ id: 'plan:' + plan.id })}>
@@ -460,38 +490,51 @@ function MiniPlan({ plan, date, week }: { plan: Row; date: string; week?: string
   </div>
 }
 
-export function PlanForm({ track, onClose, plan, owner, onSaved }: { track: Track; onClose: () => void; plan?: Row; owner?: string | null; onSaved?: (id: string) => void }) {
-  const { t, store, today, go } = useApp()
+export interface PlanPreset { title?: string; direction?: 'forward' | 'backward_surahs'; by?: RangeBy; a?: number; b?: number; unitKey?: string; targetDays?: number }
+export type RangeBy = 'all' | 'juz' | 'surah' | 'page' | 'ayah'
+/** Converts a «من… إلى…» choice by juz / surah / page into an ayah range. */
+export function rangeOf(m: Mushaf, by: RangeBy, a: number, b: number) {
+  const lo = Math.min(a, b), hi = Math.max(a, b), last = m.ayahCount - 1
+  let i = 0, j = last
+  if (by === 'juz') { i = m.firstAyahOf('juz', lo); j = hi >= 30 ? last : m.firstAyahOf('juz', hi + 1) - 1 }
+  else if (by === 'surah') { i = m.index(lo, 1); j = m.index(hi, m.surah(hi).ayah_count) }
+  else if (by === 'page') { i = m.firstAyahOfPage(lo); j = hi >= m.pageCount ? last : m.firstAyahOfPage(hi + 1) - 1 }
+  return { from: m.keyOf(i), to: m.keyOf(j) }
+}
+export function PlanForm({ track, onClose, plan, owner, onSaved, preset }: { track: Track; onClose: () => void; plan?: Row; owner?: string | null; onSaved?: (id: string) => void; preset?: PlanPreset }) {
+  const { t, store, today, go, profile } = useApp()
   const kids = useRows('people', p => p.relation === 'son' || p.relation === 'daughter' || p.relation === 'child')
   const [ownerId, setOwnerId] = useState<string>(owner || '')
   const [prior, setPrior] = useState<{ on: boolean; from: number; to: number }>({ on: false, from: 78, to: 114 })
   const [farPerDay, setFarPerDay] = useState(owner ? 2 : 5)
-  const [riwaya, setRiwaya] = useState<Riwaya>(plan?.riwaya || 'hafs')
+  const [riwaya, setRiwaya] = useState<Riwaya>(plan?.riwaya || profile.default_riwaya || 'hafs')
   const { m } = useMushaf(riwaya)
-  const [title, setTitle] = useState(plan?.title || t('tr_' + track))
-  const [direction, setDirection] = useState(plan?.direction || (track === 'hifz' ? 'backward_surahs' : 'forward'))
-  const [mode, setMode] = useState<'pace' | 'target'>('pace')
-  const [unitKey, setUnitKey] = useState('page1')
+  const [title, setTitle] = useState(plan?.title || preset?.title || t('tr_' + track))
+  const [direction, setDirection] = useState<'forward' | 'backward_surahs'>(plan?.direction === 'backward_surahs' ? 'backward_surahs' : plan ? 'forward' : preset?.direction || (track === 'hifz' ? 'backward_surahs' : 'forward'))
+  const [by, setBy] = useState<RangeBy>(plan?.range ? 'ayah' : preset?.by || 'all')
+  const [ra, setRa] = useState(preset?.a ?? 30), [rb, setRb] = useState(preset?.b ?? 30)
+  const [mode, setMode] = useState<'pace' | 'target'>(preset?.targetDays ? 'target' : 'pace')
+  const [unitKey, setUnitKey] = useState(preset?.unitKey || 'page1')
   const [customType, setCustomType] = useState<'ayah' | 'page'>('ayah')
   const [customN, setCustomN] = useState(3)
-  const [target, setTarget] = useState(addDays(today, 90))
+  const [target, setTarget] = useState(addDays(today, preset?.targetDays || 90))
   const [days, setDays] = useState<string[]>(['0', '1', '2', '3', '4', '5', '6'])
   const [start, setStart] = useState(today)
-  const [rFrom, setRFrom] = useState({ surah: 1, ayah: 1 }); const [rTo, setRTo] = useState({ surah: 114, ayah: 6 })
+  const [rFrom, setRFrom] = useState(plan?.range?.from || { surah: 1, ayah: 1 }); const [rTo, setRTo] = useState(plan?.range?.to || { surah: 114, ayah: 6 })
   const unit: Unit = unitKey === 'custom' ? { type: customType, n: customN } : UNIT_PRESETS[unitKey]
   const preview = useMemo(() => {
     if (!m) return null
-    const range = direction === 'custom' ? { from: rFrom, to: rTo } : undefined
     try {
-      const seq = planSequence(m, { direction: direction === 'custom' ? 'forward' : direction, range })
+      const range = by === 'all' ? undefined : by === 'ayah' ? { from: rFrom, to: rTo } : rangeOf(m, by, ra, rb)
+      const seq = planSequence(m, { direction, range })
       const cfg: PlanConfig = { direction, range, practice_days: days.map(Number), start_date: start, segments: [{ from_date: start, base_index: 0, ...(mode === 'pace' ? { unit } : { target_date: target }) }] }
       const first = chunkEnd(m, seq, 0, mode === 'pace' ? unit : { type: 'ayah', n: 1 })
       return { seq, cfg, first, finish: estimateFinish(m, seq, cfg, start) }
     } catch { return null }
-  }, [m, direction, rFrom, rTo, days, start, mode, unitKey, customType, customN, target])
+  }, [m, direction, by, ra, rb, rFrom, rTo, days, start, mode, unitKey, customType, customN, target])
   const save = async () => {
     if (!preview) return
-    const row = await store.save('quran_plans', { riwaya, track, title, status: 'active', ...preview.cfg, direction: preview.cfg.direction === 'custom' ? 'forward' : preview.cfg.direction, range: preview.cfg.range,
+    const row = await store.save('quran_plans', { riwaya, track, title, status: 'active', ...preview.cfg, direction: preview.cfg.direction, range: preview.cfg.range ?? null,
       owner_id: ownerId || null, ...(track === 'hifz' ? { prior_surahs: prior.on ? [Math.min(prior.from, prior.to), Math.max(prior.from, prior.to)] : null, far_per_day: farPerDay, review: {} } : {}) })
     onClose(); if (onSaved) onSaved(row.id); else go({ id: 'plan:' + row.id })
   }
@@ -500,12 +543,16 @@ export function PlanForm({ track, onClose, plan, owner, onSaved }: { track: Trac
       <Field label={t('title')}><input value={title} onChange={e => setTitle(e.target.value)} /></Field>
       {kids.length > 0 && <Field label={t('hz_for')}><div className="chips"><button className={`chip ${!ownerId ? 'on' : ''}`} onClick={() => { setOwnerId(''); setFarPerDay(5) }}>🤍 {t('hz_me')}</button>{kids.map(k => <button key={k.id} className={`chip ${ownerId === k.id ? 'on' : ''}`} onClick={() => { setOwnerId(k.id); setFarPerDay(2); if (title === t('tr_' + track)) setTitle(t('tr_' + track) + ' — ' + k.name) }}>{k.icon || '🧒'} {k.name}</button>)}</div></Field>}
       <Field label={t('riwaya')}><Chips options={['hafs', 'warsh'] as const} value={riwaya} onChange={setRiwaya} render={o => t('riwaya_' + o)} /></Field>
-      <Field label={t('direction')}><Chips options={['forward', 'backward_surahs', 'custom'] as const} value={direction} onChange={setDirection} render={o => t('dir_' + o)} /></Field>
-      {direction === 'backward_surahs' && <p className="muted small">{t('backward_explain')}</p>}
-      {direction === 'custom' && m && <div className="row">
+      <Field label={t('qp_scope')}><Chips options={['all', 'juz', 'surah', 'page', 'ayah'] as const} value={by} onChange={v => { setBy(v); if (v === 'juz') { setRa(30); setRb(30) } else if (v === 'surah') { setRa(78); setRb(114) } else if (v === 'page') { setRa(1); setRb(20) } }} render={o => t('qb_' + o)} /></Field>
+      {m && (by === 'juz' || by === 'surah') && <div className="row">{[[ra, setRa, 'from'], [rb, setRb, 'to']].map(([v, set, k]: any) => <Field key={k} label={t(k)}><select value={v} onChange={e => set(Number(e.target.value))}>
+        {by === 'juz' ? JUZ_NAMES.map((n, i) => <option key={i} value={i + 1}>{i + 1}. {n}</option>) : m.d.surahs.map(x => <option key={x.number} value={x.number}>{x.number}. {x.name_ar}</option>)}</select></Field>)}</div>}
+      {by === 'page' && <div className="row"><Field label={t('from')}><input type="number" min={1} max={604} value={ra} onChange={e => setRa(Math.max(1, Math.min(604, Number(e.target.value) || 1)))} /></Field><Field label={t('to')}><input type="number" min={1} max={604} value={rb} onChange={e => setRb(Math.max(1, Math.min(604, Number(e.target.value) || 1)))} /></Field></div>}
+      {by === 'ayah' && m && <div className="row">
         <AyahPicker m={m} v={rFrom} onChange={setRFrom} label={t('from')} />
         <AyahPicker m={m} v={rTo} onChange={setRTo} label={t('to')} />
       </div>}
+      <Field label={t('direction')}><Chips options={['forward', 'backward_surahs'] as const} value={direction} onChange={setDirection} render={o => t('dir_' + o)} /></Field>
+      {direction === 'backward_surahs' && <p className="muted small">{t('backward_explain')}</p>}
       <Field label={t('pace_mode')}><Chips options={['pace', 'target'] as const} value={mode} onChange={setMode} render={o => t('pm_' + o)} /></Field>
       {mode === 'pace' ? <>
         <Chips options={[...Object.keys(UNIT_PRESETS), 'custom'] as any} value={unitKey as any} onChange={setUnitKey} render={(o: string) => t('u_' + o)} />
@@ -537,7 +584,7 @@ function AyahPicker({ m, v, onChange, label }: { m: Mushaf; v: { surah: number; 
   </div></Field>
 }
 
-function PlanScreen({ planId }: { planId: string }) {
+export function PlanScreen({ planId }: { planId: string }) {
   const { t, store, nav, go, today, lang } = useApp()
   const plan = useRows('quran_plans', p => p.id === planId)[0]
   const s = usePlanState(plan, nav.date > today ? today : nav.date)
@@ -582,7 +629,7 @@ function PaceDialog({ plan, s, onClose, onArchive }: { plan: Row; s: any; onClos
 }
 
 /** Mushaf reader: page navigation by surah/ayah/page/juz/hizb/quarter, font size, night mode, auto-saved position. */
-function Reader({ riwaya, scope, plan, planState }: { riwaya: Riwaya; scope: string; plan?: Row; planState?: any }) {
+export function Reader({ riwaya, scope, plan, planState }: { riwaya: Riwaya; scope: string; plan?: Row; planState?: any }) {
   const { t, store, nav } = useApp()
   const { m, err } = useMushaf(riwaya)
   const posId = keyId('qpos', scope)
@@ -692,14 +739,22 @@ export { weekday }
 // ───────────── hifz review (near + far) and the family circle ─────────────
 export function useHifz(plan: Row | undefined, date: string) {
   const s = usePlanState(plan, date)
+  // The «محفوظي» map of the same person and riwaya: pages already memorized before the plan go straight into far review; weak ones come first.
+  const memo = useRows('items', r => !!plan && r.id === memoId(plan.owner_id, plan.riwaya), [plan?.owner_id, plan?.riwaya])[0]
   return useMemo(() => {
     if (!s || !plan) return null
     const { m, seq, progress } = s
     const learnt = progress.filter((p: Row) => !p.review_page)
     const prior: number[] = []
     if (plan.prior_surahs) { const [a, b] = plan.prior_surahs; const set = new Set<number>(); for (let i = 0; i < m.ayahCount; i++) { const su = m.surahOfAyah[i]; if (su >= a && su <= b) set.add(m.pageOfAyah[i]) } prior.push(...set) }
-    const mem = memorizedPages(learnt as any, i => m.pageOfAyah[seq[i]], prior)
-    const day = hifzDay(mem, plan.review || {}, date, Number(plan.far_per_day || 5))
+    const state: Record<string, any> = { ...(plan.review || {}) }
+    for (const [pg, v] of Object.entries((memo?.pages || {}) as Record<string, { s: string }>)) {
+      if (v.s === 'learning') continue
+      prior.push(Number(pg))
+      if (v.s === 'weak' && !state[pg]) state[pg] = { lapses: 1, ease: 2.0 }
+    }
+    const mem = memorizedPages(learnt as any, i => m.pageOfAyah[seq[i]], [...new Set(prior)])
+    const day = hifzDay(mem, state, date, Number(plan.far_per_day || 5))
     const doneToday = new Set(progress.filter((p: Row) => p.review_page && p.log_date === date && !p.deleted_at).map((p: Row) => Number(p.review_page)))
     return { s, mem, day, doneToday, surahOfPage: (pg: number) => { for (let i = 0; i < m.ayahCount; i++) if (m.pageOfAyah[i] === pg) return m.surah(m.surahOfAyah[i]).name_ar; return '' } }
   }, [s, plan, date])
@@ -732,7 +787,7 @@ export function HifzReview({ plan, s: _s, compact }: { plan: Row; s?: any; compa
     </>}
   </Card>
 }
-function FamilyCircle() {
+export function FamilyCircle() {
   const { t, go } = useApp()
   const plans = useRows('quran_plans', p => p.track === 'hifz' && p.status === 'active')
   const people = useRows('people')
