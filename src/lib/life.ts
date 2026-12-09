@@ -121,4 +121,11 @@ export function withMeOn(p: P, weekdayNum: number) {
   if (l === 'other_parent') return (p.custody_days || []).includes(weekdayNum)
   return false
 }
+/** Which part of «بيتي» a person belongs to: kids → parents → relatives (incl. husband) → friends. */
+export function groupOf(p: P): 'kids' | 'parents' | 'relatives' | 'friends' {
+  if (isChild(p.relation)) return 'kids'
+  if (isParent(p.relation)) return 'parents'
+  if (p.relation === 'friend') return 'friends'
+  return 'relatives'
+}
 export const ICON_FOR: Record<string, string> = { mother: '👩', father: '👨', husband: '🤵', son: '👦', daughter: '👧', sister: '👩', brother: '👨', grandmother: '👵', grandfather: '👴', relative: '🧑', friend: '🫶', other: '👤', child: '🧒', parent: '🧓', partner: '🤵' }

@@ -113,6 +113,11 @@ function LearnDashboard() {
 
 // ───────────── projects ─────────────
 const PSTATUS = ['idea', 'active', 'paused', 'done'] as const
+/** Every project of her life has a type; learning projects open the learning tools. */
+export const PTYPES: [string, string][] = [['personal', '👤'], ['self', '💗'], ['learning', '🎓'], ['work', '💼'], ['family', '👨‍👩‍👧'], ['faith', '🕌']]
+const FAMILY_FOR = ['kids', 'parents', 'relatives', 'home', 'other'] as const
+export const ptypeOf = (p: Row) => p.ptype || 'work'
+const ptIcon = (k: string) => (PTYPES.find(x => x[0] === k) || PTYPES[3])[1]
 const PORDER: [string, string][] = [['active', '🚀'], ['idea', '💡'], ['paused', '⏸️'], ['done', '✅']]
 function Projects({ domain }: { domain: string }) {
   const { t, nav, go, today, lang } = useApp()
@@ -121,26 +126,40 @@ function Projects({ domain }: { domain: string }) {
   const sessions = useRecs('session')
   const health = useProjectHealth()
   const [creating, setCreating] = useState<string | null>(null)
+  const [ptype, setPtype] = useState<string>('all')
+  const [picker, setPicker] = useState<string | null>(null)
+  const [trackForm, setTrackForm] = useState<any>(null)
+  const tracks = useRecs('subject')
+  const people = useRows('people')
   if (nav.id && projects.some(p => p.id === nav.id)) return <ProjectView p={projects.find(p => p.id === nav.id)!} />
   const time = timeByProject(sessions, projects, today.slice(0, 7) + '-01')
-  const inScope = projects.filter(p => !current || p.space_id === current.id)
-  const row = (p: Row) => { const h = health(p); const sp = !current && spaces.length > 0 ? spaceOf(p, spaces) : null
+  const all: Row[] = [...projects, ...tracks.map(x => ({ ...x, ptype: 'learning', _track: true, status: x.status === 'done' ? 'done' : 'active' }) as Row)]
+  const inScope = all.filter(p => (!current || (ptypeOf(p) === 'work' && p.space_id === current.id)) && (ptype === 'all' || ptypeOf(p) === ptype))
+  const tcount = (k: string) => all.filter(p => !current || (ptypeOf(p) === 'work' && p.space_id === current.id)).filter(p => k === 'all' || ptypeOf(p) === k).length
+  const startNew = (status: string) => { if (ptype !== 'all') { ptype === 'learning' ? setTrackForm({ ltype: 'skill', schedule: 'flexible', methods: [], level: 'beginner', start: today }) : setCreating(status + ':' + ptype) } else setPicker(status) }
+  const row = (p: Row) => { if (p._track) return <button key={p.id} className="proj-row" onClick={() => go({ domain: 'learning', sub: 'study', id: p.id })}>
+      <span className="pr-ic">{p.icon || '🎓'}</span><span className="pr-main"><b>{p.title}</b><small className="muted">🎓 {t('pt_learning')}{p.level ? ' · ' + t('lv2_' + p.level) : ''}</small></span><span /><span className="pr-go">‹</span></button>
+    const h = health(p); const sp = !current && spaces.length > 0 ? spaceOf(p, spaces) : null
     return <button key={p.id} className="proj-row" onClick={() => go({ id: p.id })}>
       <span className="pr-ic">{p.icon || '💼'}</span>
-      <span className="pr-main"><b>{p.title}</b><small className="muted">{sp ? sp.icon + ' ' + sp.title : ''}{p.deadline ? (sp ? ' · ' : '') + '⏳ ' + fmtDate(p.deadline, lang, { day: 'numeric', month: 'short' }) : ''}{time.get(p.id)?.minutes ? ` · ⏱️ ${Math.round(time.get(p.id)!.minutes / 6) / 10} h` : ''}{p.next_action && (p.status || 'active') === 'active' ? ' · ➡️ ' + p.next_action : ''}</small>
+      <span className="pr-main"><b>{p.title}</b><small className="muted">{ptIcon(ptypeOf(p))} {ptypeOf(p) === 'family' ? t('pf_' + (p.for || 'other')) + (people.find(x => x.id === p.person_id) ? ' · ' + people.find(x => x.id === p.person_id)!.name : '') : t('pt_' + ptypeOf(p))}{sp ? ' · ' + sp.icon + ' ' + sp.title : ''}{p.deadline ? (sp ? ' · ' : '') + '⏳ ' + fmtDate(p.deadline, lang, { day: 'numeric', month: 'short' }) : ''}{time.get(p.id)?.minutes ? ` · ⏱️ ${Math.round(time.get(p.id)!.minutes / 6) / 10} h` : ''}{p.next_action && (p.status || 'active') === 'active' ? ' · ➡️ ' + p.next_action : ''}</small>
         {(p.status || 'active') === 'active' && <span className="bal-track"><i style={{ width: `${Math.round(h.progress * 100)}%` }} /></span>}</span>
       {(p.status || 'active') === 'active' ? <HealthBadge h={h.h} /> : <span />}<span className="pr-go">‹</span>
     </button> }
   return <div>
-    <Btn kind="primary" className="wide" onClick={() => setCreating('active')}>＋ {t('ws_new_project_btn')}</Btn>
+    <Btn kind="primary" className="wide" onClick={() => startNew('active')}>＋ {t('ws_new_project_btn')}</Btn>
+    {!current && <div className="filter-row">{[['all', '✦'] as [string, string], ...PTYPES].map(([k, ic]) => <button key={k} className={`fchip ${ptype === k ? 'on' : ''}`} onClick={() => setPtype(k)}>{ic} {t(k === 'all' ? 'ps_all' : 'pt_' + k)} <b>{tcount(k)}</b></button>)}</div>}
     {!inScope.length && <Empty>{t('ws_no_projects_hint')}</Empty>}
     {PORDER.map(([st, ic]) => { const ps = inScope.filter(p => (p.status || 'active') === st)
       if (!ps.length && st !== 'idea') return null
-      const body = <div className="proj-list">{ps.map(row)}{st === 'idea' && <button className="proj-row add-idea" onClick={() => setCreating('idea')}><span className="pr-ic">＋</span><span className="pr-main"><small className="muted">{t('wk_add_idea')}</small></span></button>}</div>
+      const body = <div className="proj-list">{ps.map(row)}{st === 'idea' && <button className="proj-row add-idea" onClick={() => startNew('idea')}><span className="pr-ic">＋</span><span className="pr-main"><small className="muted">{t('wk_add_idea')}</small></span></button>}</div>
       return st === 'done' ? <details key={st} className="ps-sec"><summary><h4 className="ps-h">{ic} {t('wk_sec_' + st)} <small>{ps.length}</small></h4></summary>{body}</details>
         : (st === 'idea' && !ps.length && !inScope.length) ? null : <section key={st} className="ps-sec"><h4 className="ps-h">{ic} {t('wk_sec_' + st)} <small>{ps.length}</small></h4>{body}</section> })}
     <p className="muted small">{t('wk_status_hint')}</p>
-    {creating && <Modal title={'＋ ' + t(creating === 'idea' ? 'wk_add_idea' : 'ws_new_project_btn')} onClose={() => setCreating(null)}><ProjectForm p={{ domain, status: creating, id: '' as any, icon: current?.icon || '💼', space_id: current?.id || null, start: today, phases: [] }} onClose={() => setCreating(null)} onCreated={id => { setCreating(null); go({ id }) }} /></Modal>}
+    {picker && <Modal title={t('pt_pick')} onClose={() => setPicker(null)}><div className="type-pick">{PTYPES.map(([k, ic]) => <button key={k} className="life-tile" onClick={() => { const st = picker; setPicker(null); k === 'learning' ? setTrackForm({ ltype: 'skill', schedule: 'flexible', methods: [], level: 'beginner', start: today }) : setCreating(st + ':' + k) }}>
+      <span className="lt-ic">{ic}</span><b>{t('pt_' + k)}</b><small>{t('pt_' + k + '_hint')}</small></button>)}</div></Modal>}
+    {creating && <Modal title={'＋ ' + t(creating.startsWith('idea') ? 'wk_add_idea' : 'ws_new_project_btn')} onClose={() => setCreating(null)}><ProjectForm p={{ domain, status: creating.split(':')[0], ptype: creating.split(':')[1], id: '' as any, icon: creating.split(':')[1] === 'work' ? current?.icon || '💼' : ptIcon(creating.split(':')[1]), space_id: creating.split(':')[1] === 'work' ? current?.id || null : null, start: today, phases: [] }} onClose={() => setCreating(null)} onCreated={id => { setCreating(null); go({ id }) }} /></Modal>}
+    {trackForm && <TrackForm initial={trackForm} onClose={() => setTrackForm(null)} onCreated={id => go({ domain: 'learning', sub: 'study', id })} />}
   </div>
 }
 
@@ -269,7 +288,9 @@ function ProjectForm({ p, onClose, onCreated }: { p: Row; onClose: () => void; o
   const save = useSaveRec()
   const [f, setF] = useState<any>(p)
   const isNew = !p.id
-  const needSpace = spaces.length > 0 && !f.space_id
+  const people = useRows('people')
+  const pt = f.ptype || 'work'
+  const needSpace = pt === 'work' && spaces.length > 0 && !f.space_id
   const submit = () => {
     if (!f.title?.trim() || needSpace) return
     const id = f.id || crypto.randomUUID()
@@ -281,11 +302,14 @@ function ProjectForm({ p, onClose, onCreated }: { p: Row; onClose: () => void; o
   }
   return <div className="form">
     <div className="row"><Field label={t('icon')}><input className="icon-in" value={f.icon || ''} onChange={e => setF({ ...f, icon: e.target.value })} /></Field><Field label={t('ws_project_name')}><input autoFocus={isNew} value={f.title || ''} onChange={e => setF({ ...f, title: e.target.value })} placeholder={t('ws_project_name_ph')} /></Field></div>
-    {spaces.length > 0 && <Field label={t('sp_space') + ' *'}><select className={needSpace ? 'need' : ''} value={f.space_id || ''} onChange={e => setF({ ...f, space_id: e.target.value || null })}><option value="">{t('sp_choose')}</option>{spaces.map(s => <option key={s.id} value={s.id}>{s.icon} {s.title}</option>)}</select></Field>}
+    <Field label={t('pt_type')}><div className="chips">{PTYPES.filter(([k]) => k !== 'learning').map(([k, ic]) => <button key={k} className={`chip ${pt === k ? 'on' : ''}`} onClick={() => setF({ ...f, ptype: k, space_id: k === 'work' ? f.space_id : null })}>{ic} {t('pt_' + k)}</button>)}</div></Field>
+    {pt === 'family' && <><Field label={t('pf_for')}><div className="chips">{FAMILY_FOR.map(k => <button key={k} className={`chip ${(f.for || 'kids') === k ? 'on' : ''}`} onClick={() => setF({ ...f, for: k })}>{t('pf_' + k)}</button>)}</div></Field>
+      {people.length > 0 && <Field label={t('pf_person')}><select value={f.person_id || ''} onChange={e => setF({ ...f, person_id: e.target.value || null })}><option value="">—</option>{people.map(x => <option key={x.id} value={x.id}>{x.icon} {x.name}</option>)}</select></Field>}</>}
+    {pt === 'work' && spaces.length > 0 && <Field label={t('sp_space') + ' *'}><select className={needSpace ? 'need' : ''} value={f.space_id || ''} onChange={e => setF({ ...f, space_id: e.target.value || null })}><option value="">{t('sp_choose')}</option>{spaces.map(s => <option key={s.id} value={s.id}>{s.icon} {s.title}</option>)}</select></Field>}
     {needSpace && <p className="warn small">⚠ {t('sp_need_space')}</p>}
     <Field label={t('ws_status')}><div className="seg4">{PSTATUS.map(st => <button key={st} className={(f.status || 'active') === st ? 'on' : ''} onClick={() => setF({ ...f, status: st })}>{t('ps_' + st)}</button>)}</div></Field>
     <div className="row"><Field label={t('ws_start_date')}><input type="date" value={f.start || ''} onChange={e => setF({ ...f, start: e.target.value || null })} /></Field><Field label={t('ws_deadline')}><input type="date" value={f.deadline || ''} onChange={e => setF({ ...f, deadline: e.target.value || null })} /></Field></div>
-    <div className="row"><Field label={t('ws_client')}><input value={f.client || ''} onChange={e => setF({ ...f, client: e.target.value })} /></Field><Field label={t('ws_rate')}><input type="number" min={0} className="num" value={f.rate || ''} onChange={e => setF({ ...f, rate: Number(e.target.value) || null })} /></Field></div>
+    {pt === 'work' && <div className="row"><Field label={t('ws_client')}><input value={f.client || ''} onChange={e => setF({ ...f, client: e.target.value })} /></Field><Field label={t('ws_rate')}><input type="number" min={0} className="num" value={f.rate || ''} onChange={e => setF({ ...f, rate: Number(e.target.value) || null })} /></Field></div>}
     <div className="row end">
       {!isNew && <DeleteRec id={p.id} onDone={() => { onClose(); go({ id: undefined }) }} />}
       <Btn onClick={onClose}>{t('cancel')}</Btn>
@@ -416,7 +440,7 @@ function Study() {
 }
 
 /** Add/edit what I'm learning: what, which kind, how, when (fixed slots → agenda, or flexible hours/week), level, goal. */
-function TrackForm({ initial, onClose }: { initial: Row; onClose: () => void }) {
+function TrackForm({ initial, onClose, onCreated }: { initial: Row; onClose: () => void; onCreated?: (id: string) => void }) {
   const { t, store, today, toast, go } = useApp()
   const save = useSaveRec()
   const [f, setF] = useState<any>({ methods: [], days: [], ...initial })
@@ -435,7 +459,7 @@ function TrackForm({ initial, onClose }: { initial: Row; onClose: () => void }) 
       save('subject', { domain: 'learning', ...f, id, title: f.title.trim(), icon: f.icon || ltIcon(f.ltype), slot_id: slotId })
     } else if (f.slot_id) store.remove('items', f.slot_id)
     toast(isNew ? t('lt_added') : t('saved'))
-    onClose(); if (isNew) go({ id })
+    onClose(); if (isNew) { if (onCreated) onCreated(id); else go({ id }) }
   }
   return <Modal title={isNew ? '＋ ' + t('lt_new') : '✎ ' + f.title} onClose={onClose}><div className="form">
     <Field label={t('lt_what')}><input autoFocus={isNew} value={f.title || ''} onChange={e => set({ title: e.target.value })} placeholder={t('lt_what_ph')} /></Field>

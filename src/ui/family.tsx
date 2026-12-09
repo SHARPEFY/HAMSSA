@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { hijriLabel, toHijri } from '../lib/hijri'
 import { extractMentions, entryDay } from '../lib/journal'
-import { ICON_FOR, LIVING, RELATIONS, isChild, isParent, lastContactOf, livingOf, tracksContact, upcomingDates, warmth, withMeOn, type YearlyDate } from '../lib/life'
+import { ICON_FOR, LIVING, RELATIONS, isChild, isParent, lastContactOf, livingOf, tracksContact, upcomingDates, warmth, withMeOn, type YearlyDate, groupOf } from '../lib/life'
 import { weekday } from '../lib/dates'
 import type { Row } from '../lib/tables'
 import { AutoText, Btn, Card, Chips, Empty, Field, Modal, fmtDate, useApp, useRows } from './core'
@@ -32,7 +32,9 @@ export function FamilyScreen() {
   const hoff = Number(profile.hijri_offset || 0)
   const ups = useMemo(() => upcomingDates(dates, today, 30, hoff), [dates, today, hoff])
   if (nav.id) return <PersonScreen id={nav.id} />
-  const states = people.map(p => ({ p, ...warmth(lastContactOf(p.id, contacts), Number(p.rhythm || 0), today) }))
+  const group = (['parents', 'relatives', 'friends'] as const).find(g => g === nav.sub)
+  const shown = group ? people.filter(p => groupOf(p) === group) : people
+  const states = shown.map(p => ({ p, ...warmth(lastContactOf(p.id, contacts), Number(p.rhythm || 0), today) }))
   const waiting = states.filter(s => tracksContact(s.p) && Number(s.p.rhythm) > 0 && s.overdue > 0).sort((a, b) => b.overdue - a.overdue)
   return <div>
     {waiting.length > 0 && <Card title={t('fam_waiting')} icon="🤍" className="waiting">
@@ -49,9 +51,9 @@ export function FamilyScreen() {
     </Card>}
     <div className="people">{states.map(s => { const tc = tracksContact(s.p); const here = withMeOn(s.p, weekday(today)); return <Card key={s.p.id} onClick={() => go({ id: s.p.id })} title={<>{tc && Number(s.p.rhythm) > 0 ? <Warmth w={s.warmth} /> : null} {s.p.icon || ICON_FOR[s.p.relation] || '👤'} {s.p.name}</>}>
       <small className="muted">{t('rel_' + (s.p.relation || 'other'))} · {here ? '🏠 ' + t('fam_with_me_today') : tc ? (s.days !== null ? t('fam_days_since', { n: s.days }) : t('lv_' + livingOf(s.p))) : t('lv_' + livingOf(s.p))}</small></Card> })}
-      <Card className="add-card" onClick={() => setAdd(true)}><p>＋ {t('add_person')}</p></Card></div>
-    <DomainItems domain="family" />
-    {add && <PersonForm onClose={() => setAdd(false)} />}
+      <Card className="add-card" onClick={() => setAdd(true)}><p>＋ {t(group ? 'add_in_' + group : 'add_person')}</p></Card></div>
+    {!group && <DomainItems domain="family" />}
+    {add && <PersonForm onClose={() => setAdd(false)} init={group ? { name: '', relation: group === 'parents' ? 'mother' : group === 'friends' ? 'friend' : 'sister', icon: group === 'parents' ? '👩' : group === 'friends' ? '🫶' : '👩' } : undefined} />}
   </div>
 }
 
@@ -62,9 +64,9 @@ function QuickContact({ person, onDone }: { person: Row; onDone?: () => void }) 
     onClick={e => { e.stopPropagation(); const id = crypto.randomUUID(); save('contact', { id, domain: 'family', title: t('ct_' + k), person_id: person.id, how: k, current_date_: today }); toast(t('fam_logged', { n: person.name }), () => store.remove('items', id)); onDone?.() }}>{ic}</button>)}</span>
 }
 
-function PersonForm({ onClose, person }: { onClose: () => void; person?: any }) {
+function PersonForm({ onClose, person, init }: { onClose: () => void; person?: any; init?: any }) {
   const { t, store } = useApp()
-  const [f, setF] = useState<any>(person || { name: '', relation: 'daughter', icon: '👧' })
+  const [f, setF] = useState<any>(person || init || { name: '', relation: 'daughter', icon: '👧' })
   const living = livingOf(f)
   const setRel = (r: string) => setF({ ...f, relation: r, icon: !f.icon || Object.values(ICON_FOR).includes(f.icon) ? ICON_FOR[r] : f.icon, living: f.living && (f.living !== 'other_parent' || isChild(r)) ? f.living : undefined })
   return <Modal title={t(person ? 'edit' : 'add_person')} onClose={onClose}><div className="form">

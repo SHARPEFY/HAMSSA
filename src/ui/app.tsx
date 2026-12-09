@@ -4,6 +4,8 @@ const PathsScreen = lazy(() => import('./paths').then(m => ({ default: m.PathsSc
 const GenericDomain = lazy(() => import('./paths').then(m => ({ default: m.GenericDomain })))
 const YearView = lazy(() => import('./balance').then(m => ({ default: m.YearView })))
 const LifeHub = lazy(() => import('./life').then(m => ({ default: m.LifeHub })))
+const LifeLog = lazy(() => import('./lifelog').then(m => ({ default: m.LifeLog })))
+const WorldScreen = lazy(() => import('./life').then(m => ({ default: m.WorldScreen })))
 const WorkStudyScreen = lazy(() => import('./work').then(m => ({ default: m.WorkStudyScreen })))
 const KidsScreen = lazy(() => import('./kids').then(m => ({ default: m.KidsScreen })))
 const Settings = lazy(() => import('./settings').then(m => ({ default: m.Settings })))
@@ -21,6 +23,7 @@ import { cycleStats, phaseOf } from '../lib/repro'
 import { planPushes, syncPushJobs } from '../lib/push'
 import { whisperData } from './hamasat'
 import { whisperOfDay } from '../content/library'
+import { WORLDS, worldOf } from '../lib/links'
 import { PrivacyText } from './privacy'
 import { MfaChallenge, needsSecondFactor } from './security'
 import { Turnstile, resetTurnstile } from './turnstile'
@@ -42,7 +45,7 @@ import { getConfig, supabase } from '../lib/sb'
 // ───────────── routing (hash) ─────────────
 function parseHash(today: string): Nav {
   const p = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
-  const view = (['life', 'year', 'month', 'week', 'day', 'agenda', 'tracker', 'inbox', 'settings', 'trash'].includes(p[0]) ? p[0] : 'day') as Nav['view']
+  const view = (['life', 'log', 'year', 'month', 'week', 'day', 'agenda', 'tracker', 'inbox', 'settings', 'trash'].includes(p[0]) ? p[0] : 'day') as Nav['view']
   return { view, date: /^\d{4}-\d{2}-\d{2}$/.test(p[1] || '') ? p[1] : today, domain: p[2] || undefined, sub: p[3] || undefined, id: p[4] || undefined }
 }
 function toHash(n: Nav) { return '#/' + [n.view, n.date, n.domain, n.sub, n.id].filter((x, i, a) => x !== undefined || a.slice(i).some(Boolean)).map(x => encodeURIComponent(x || '')).join('/') }
@@ -257,22 +260,26 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
   // existing accounts (data already there) never see the welcome
   useEffect(() => { if (!profile.onboarded && store.state !== 'idle' && !needsOnboarding(profile, store) && store.get('profiles', profileId)) store.save('profiles', { ...profile, onboarded: true }) }, [store.state, v])
 
-  const domainTitle = nav.domain ? t('d_' + nav.domain) : null
+  const wk = worldOf(nav.domain)
+  const part = wk ? WORLDS.find(w => w.k === wk)!.parts.find(p => p.domain === nav.domain && (!p.sub || p.sub === nav.sub)) || WORLDS.find(w => w.k === wk)!.parts.find(p => p.domain === nav.domain) : null
+  const crumbPart = nav.domain && WORLDS.some(w => w.k === nav.domain) ? t('wl_' + nav.domain) : part ? part.icon + ' ' + t('wp_' + part.k) : nav.domain ? (DOMAINS.find(d => d.k === nav.domain)?.icon || '') + ' ' + t('d_' + nav.domain) : ''
   return <AppCtx.Provider value={ctx}>
     <div className="app">
       <header className="top">
         <div className="crumbs">
-          {(nav.domain || ['life', 'agenda', 'tracker', 'inbox', 'settings', 'trash'].includes(nav.view)) && <button className="back" onClick={() => history.length > 1 ? history.back() : go({ domain: undefined })} aria-label={t('back')}>{lang === 'ar' ? '→' : '←'}</button>}
-          <button className="crumb" onClick={() => go({ view: 'month', domain: undefined })}>{t('month_short')}</button>›
-          <button className="crumb" onClick={() => go({ view: 'week', domain: undefined })}>{t('week_short')}</button>›
-          <button className="crumb" onClick={() => go({ view: 'day', domain: undefined })}>{nav.date === today ? t('today') : nav.date}</button>
-          {domainTitle && <>›<b>{DOMAINS.find(d => d.k === nav.domain)?.icon} {domainTitle}</b></>}
+          {(nav.domain || ['life', 'log', 'agenda', 'tracker', 'inbox', 'settings', 'trash'].includes(nav.view)) && <button className="back" onClick={() => history.length > 1 ? history.back() : go({ domain: undefined })} aria-label={t('back')}>{lang === 'ar' ? '→' : '←'}</button>}
+          {nav.domain ? <>
+            <button className="crumb" onClick={() => go({ view: 'life', domain: undefined })}>🌿 {t('nav_life')}</button>
+            {wk && wk !== nav.domain && WORLDS.find(w => w.k === wk)!.parts.length > 1 && <>›<button className="crumb" onClick={() => go({ view: 'life', domain: wk })}>{t('wl_' + wk)}</button></>}
+            ›<b>{crumbPart}</b>
+          </> : <>
+            <button className="crumb" onClick={() => go({ view: 'month', domain: undefined })}>{t('month_short')}</button>›
+            <button className="crumb" onClick={() => go({ view: 'week', domain: undefined })}>{t('week_short')}</button>›
+            <button className="crumb" onClick={() => go({ view: 'day', domain: undefined })}>{nav.date === today ? t('today') : nav.date}</button>
+          </>}
         </div>
         <div className="top-actions">
           <SyncPill />
-          <button className="icon-btn" onClick={() => go({ view: 'agenda' })} title={t('agenda_all')}>📆</button>
-          <button className="icon-btn" onClick={() => go({ view: 'tracker' })} title={t('tracker')}>📊</button>
-          <button className="icon-btn" onClick={() => go({ view: 'inbox' })} title={t('inbox')}>📥{store.all('captures').filter(c => !c.processed_to).length ? <i className="badge" /> : null}</button>
           <button className="icon-btn" onClick={() => go({ view: 'settings' })} title={t('settings')}>⚙️</button>
         </div>
       </header>
@@ -280,16 +287,15 @@ function Shell({ store, uid, testMode, signOut }: { store: Store; uid: string; t
       {store.conflicts.length > 0 && <div className="test-banner warn" onClick={() => go({ view: 'settings' })}>⚠️ {t('conflicts_banner', { n: store.conflicts.length })}</div>}
       <main className="main"><Suspense fallback={<p className="muted center">…</p>}>
         {showOnboarding ? <Onboarding onDone={() => { setObClosed(true); go({ view: 'day', date: today }) }} /> : nav.domain ? <DomainRouter domain={nav.domain} /> :
-          nav.view === 'life' ? <LifeHub /> : nav.view === 'year' ? <YearView /> : nav.view === 'month' ? <MonthView /> : nav.view === 'week' ? <WeekView /> : nav.view === 'agenda' ? <AgendaAll /> :
+          nav.view === 'life' ? <LifeHub /> : nav.view === 'log' ? <LifeLog /> : nav.view === 'year' ? <YearView /> : nav.view === 'month' ? <MonthView /> : nav.view === 'week' ? <WeekView /> : nav.view === 'agenda' ? <AgendaAll /> :
           nav.view === 'tracker' ? <Tracker /> : nav.view === 'inbox' ? <Inbox /> : nav.view === 'settings' ? <><Settings /><p className="center"><button className="link" onClick={() => go({ view: 'trash' })}>🗑️ {t('trash')}</button></p></> :
           nav.view === 'trash' ? <Trash /> : <DayView />}
       </Suspense></main>
       {!showOnboarding && <CaptureButton />}
       <nav className="bottom">
-        {(['month', 'week', 'day'] as const).map(vw => <button key={vw} className={nav.view === vw && !nav.domain ? 'on' : ''} onClick={() => go({ view: vw, date: vw === 'day' && nav.view !== 'day' ? nav.date : nav.date })}>
-          <span>{vw === 'month' ? '🗓️' : vw === 'week' ? '📅' : '☀️'}</span><small>{t('nav_' + vw)}</small></button>)}
-        <button onClick={() => go({ view: 'day', date: today })} className="today-btn"><span>◎</span><small>{t('today')}</small></button>
-        <button className={`life-btn ${nav.view === 'life' || nav.domain ? 'on' : ''}`} onClick={() => go({ view: 'life', domain: undefined })}><span>🌿</span><small>{t('nav_life')}</small></button>
+        {([['day', '◎', 'today'], ['week', '📅', 'nav_week'], ['month', '🗓️', 'nav_month']] as const).map(([vw, ic, lb]) => <button key={vw} className={nav.view === vw && !nav.domain ? 'on' : ''} onClick={() => go({ view: vw, date: vw === 'day' ? (nav.view === 'day' && !nav.domain ? today : nav.date) : nav.date })}>
+          <span>{ic}</span><small>{t(lb)}</small></button>)}
+        <button className={`life-btn ${['life', 'log', 'tracker', 'agenda', 'inbox'].includes(nav.view) || nav.domain ? 'on' : ''}`} onClick={() => go({ view: 'life', domain: undefined })}><span>🌿</span><small>{t('nav_life')}</small></button>
       </nav>
       {toastMsg && <div className="toast">{toastMsg.m}{toastMsg.undo && <button className="toast-undo" onClick={() => { toastMsg.undo!(); setToastMsg(null) }}>{t('undo')}</button>}</div>}
     </div>
@@ -307,6 +313,8 @@ function DomainRouter({ domain }: { domain: string }) {
     case 'paths': return <PathsScreen />
     case 'work': case 'learning': return <WorkStudyScreen domain={domain} />
     case 'kids': return <KidsScreen />
+    case 'me': case 'bayti': case 'projects': return <WorldScreen world={domain} />
+    case 'money': return <BudgetScreen />
     case 'habits': return <GenericDomain domain={domain} />
     default: return <DayView />
   }

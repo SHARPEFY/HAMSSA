@@ -82,6 +82,11 @@ export class Store {
     const id = input.id || uuid()
     const existing = this.get(table, id)
     const row: Row = { ...(existing || {}), ...input, id }
+    // «سجلّ حياتي»: every action carries its own moment — created, and when it was marked done (editable later)
+    const nowIso = new Date().toISOString()
+    if (!existing && !row.created_at_local) row.created_at_local = nowIso
+    const isDone = (r: any) => r && (r.status === 'done' || r.event === 'done')
+    if (isDone(row) && !row.done_at && !isDone(existing)) row.done_at = nowIso
     await this.putLocal(table, row)
 
     const queued = this.outbox.find(e => e.table === table && e.id === id && (e.op === 'insert' || e.op === 'update') && !this.inflight.has(e.mid))

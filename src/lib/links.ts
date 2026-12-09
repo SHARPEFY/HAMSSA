@@ -2,12 +2,28 @@
 // The app is organised in four circles, from the inside out (an Islamic order of rights):
 // my Lord → myself → my family & home → what I give to the world.
 
-export const CIRCLES = [
-  { k: 'rabbi', icon: '🤍', domains: ['worship'] },
-  { k: 'nafsi', icon: '🌱', domains: ['health', 'hamasat', 'habits', 'learning', 'paths'] },
-  { k: 'ahli', icon: '🏡', domains: ['family', 'kids', 'home'] },
-  { k: 'ataa', icon: '✨', domains: ['work', 'budget'] },
-] as const
+/** Four worlds, in a fixed order (inside → out). Each part opens an existing screen (domain [+ sub]). */
+export interface WorldPart { k: string; domain: string; sub?: string; icon: string }
+export const WORLDS: { k: string; icon: string; parts: WorldPart[] }[] = [
+  { k: 'me', icon: '🤍', parts: [
+    { k: 'worship', domain: 'worship', icon: '🕌' }, { k: 'health', domain: 'health', icon: '🌿' },
+    { k: 'heart', domain: 'hamasat', icon: '💗' }, { k: 'dreams', domain: 'paths', icon: '💭' }] },
+  { k: 'bayti', icon: '🏡', parts: [
+    { k: 'kids', domain: 'kids', icon: '🧒' }, { k: 'parents', domain: 'family', sub: 'parents', icon: '👵' },
+    { k: 'relatives', domain: 'family', sub: 'relatives', icon: '👨‍👩‍👧' }, { k: 'friends', domain: 'family', sub: 'friends', icon: '🫶' },
+    { k: 'house', domain: 'home', icon: '🏠' }] },
+  { k: 'projects', icon: '🎯', parts: [{ k: 'projects', domain: 'work', sub: 'projects', icon: '🎯' }, { k: 'learning', domain: 'learning', icon: '🎓' }] },
+  { k: 'money', icon: '💰', parts: [{ k: 'money', domain: 'budget', icon: '💰' }] },
+]
+/** Which world a screen belongs to (for the header, the bottom bar and the "back" path). */
+export function worldOf(domain?: string): string | null {
+  if (!domain) return null
+  if (WORLDS.some(w => w.k === domain)) return domain
+  for (const w of WORLDS) if (w.parts.some(p => p.domain === domain)) return w.k
+  return null
+}
+/** Kept for the cross-domain links (domains of each world). */
+export const CIRCLES = WORLDS.map(w => ({ k: w.k, icon: w.icon, domains: [...new Set(w.parts.map(p => p.domain))] }))
 
 export interface LinkInput {
   today: string

@@ -163,10 +163,11 @@ export function DayView() {
   const clash = conflicts(occ)
   const [add, setAdd] = useState(false)
   const [layout, setLayout] = useState(false)
+  const [full, setFull] = useState(false)
   const pt = timesForProfile(profile, d)
   const dayCard = (k: string) => {
     switch (k) {
-      case 'priorities': return <PeriodNotes type="day" pkey={d} fields={['priorities']} />
+      case 'priorities': return <TopThree occ={untimed} day={d} />
       case 'timeline': return <Card title={t('timeline')} icon="🕰️" action={<Btn kind="ghost" onClick={() => setAdd(true)}>＋</Btn>}>
         {clash.length > 0 && <p className="warn-box">⚠ {t('conflict_times')}: {clash.map(([a, b]) => `${a.item.title} / ${b.item.title}`).join('، ')}</p>}
         {pt && profile.timeline_mode !== 'clock' ? <PrayerTimeline occs={timed} times={pt} day={d} />
@@ -194,10 +195,16 @@ export function DayView() {
       <h2>{fmtDate(d, lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}{d === today && <small className="tag">{t('today')}</small>}<br /><HijriBadge date={d} /></h2>
       <Btn kind="ghost" onClick={() => go({ date: addDays(d, 1) })}>›</Btn>
     </div>
-    <div className="grid2">
+    {profile.minimal_mode && d === today && !full ? <div className="grid2">
+      <Card title={t('ps_minimal')} icon="🕯️" className="minimal-card"><p className="small">{t('ps_minimal_msg')}</p>
+        <div className="row wrap"><Btn onClick={() => setFull(true)}>☀️ {t('ps_full_day')}</Btn><Btn kind="ghost" onClick={() => go({ view: 'log' })}>📜 {t('lt2_log')}</Btn></div></Card>
+      <PrayerStrip date={d} />
+      <TopThree occ={untimed} day={d} limit={1} />
+      <QuranTodayCard date={d} />
+    </div> : <div className="grid2">
       {enabledDomains(profile).includes('worship') && <RamadanDayCard date={d} />}
       {dayCardOrder(profile).map(k => <Fragment key={k}>{dayCard(k)}</Fragment>)}
-    </div>
+    </div>}
     <p className="center"><button className="link small" onClick={() => setLayout(true)}>✏️ {t('day_layout')}</button> · <button className="link small" onClick={() => go({ view: 'life', domain: undefined })}>🌿 {t('nav_life')}</button></p>
     {layout && <DayLayoutEditor onClose={() => setLayout(false)} />}
     {add && <ItemForm initial={{ current_date_: d }} onClose={() => setAdd(false)} />}
@@ -213,4 +220,20 @@ function PrayerTimeline({ occs, times, day }: { occs: Occurrence[]; times: Praye
     <h5><span>{t('win_' + g.w)}</span>{g.w !== 'night_end' && <small dir="ltr">{windowStart(g.w, times)}</small>}{g.w === nowW && <small className="tag">{t('now')}</small>}</h5>
     {g.list.length ? <ul className="occs">{g.list.map(o => <OccRow key={o.item.id + o.occurrenceDate} o={o} day={day} />)}</ul> : <p className="ptl-empty">·</p>}
   </section>)}</div>
+}
+
+/** «أهمّ ثلاثة»: computed from what she planned (pinned → important → carried longest → due soonest); she can pin. */
+export function rankOcc(occ: Occurrence[], day: string) {
+  const score = (o: Occurrence) => (o.item.pin_date === day ? 1000 : 0) + (o.item.priority === 'important' ? 100 : o.item.priority === 'low' ? -50 : 0) + (o.overdueDays || 0) * 5 - (o.item.deadline ? Math.min(60, Math.max(0, (Date.parse(o.item.deadline) - Date.parse(day)) / 864e5)) : 30)
+  return occ.filter(o => o.status === 'open' && o.item.kind !== 'note').sort((a, b) => score(b) - score(a))
+}
+function TopThree({ occ, day, limit = 3 }: { occ: Occurrence[]; day: string; limit?: number }) {
+  const { t, store } = useApp()
+  const top = rankOcc(occ, day).slice(0, limit)
+  return <Card title={t('top_three')} icon="⭐">
+    {top.length ? <ul className="occs">{top.map(o => <div key={o.item.id + o.occurrenceDate} className="top-row"><OccRow o={o} day={day} />
+      <button className={`link pin ${o.item.pin_date === day ? 'on' : ''}`} title={t('pin')} onClick={() => store.save('items', { id: o.item.id, pin_date: o.item.pin_date === day ? null : day })}>📌</button></div>)}</ul>
+      : <p className="muted small">{t('top_three_empty')}</p>}
+    <p className="muted small">{t('top_three_hint')}</p>
+  </Card>
 }
